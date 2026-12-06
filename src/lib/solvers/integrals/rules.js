@@ -157,6 +157,11 @@ export function trigQuotientSteps(term, variable, anti) {
   };
 }
 
+// The label for any answer the engine finds in one jump with no walkthrough
+// to show: a standard table form, trusted only because the solver's gate
+// differentiates it back to the integrand.
+const TABLE_RULE = { label: 'Table antiderivative', hint: 'a standard antiderivative from the table, verified by differentiating the result' };
+
 export function classifyIntegralRule(term, variable) {
   const v = variable;
 
@@ -193,16 +198,20 @@ export function classifyIntegralRule(term, variable) {
   }
 
   // Products of two families (x·eˣ, x·sin x, eˣ·sin x) need integration by
-  // parts. Two trig factors (sin²x·cos²x) are one family: an identity.
+  // parts — and the by-parts walkthrough runs before this classifier is
+  // ever consulted, so a product still here is one it declined
+  // (x³·e^(−x²): the argument is nonlinear, dv = e^(−x²) dx has no
+  // elementary v, yet Algebrite answers the whole integral in one jump).
+  // That one-jump answer is a table form: label it so, never with a
+  // method no step shows (December 2026 review — the step read
+  // "(Integration by parts)" above an answer with no u or dv in sight).
+  // Two trig factors (sin²x·cos²x) are one family: an identity.
   const factors = splitTopLevel(inner, '*');
   const varFactors = factors.filter((f) => hasVariable(f, v));
   const family = (f) => (/\b(?:sin|cos|tan|sec|csc|cot)\b/i.test(f) ? 'trig' : /\bexp\b|e\^/i.test(f) ? 'exp' : /\b(?:ln|log)\b/i.test(f) ? 'log' : 'algebraic');
   const families = new Set(varFactors.map(family));
   if (varFactors.length >= 2 && families.size >= 2) {
-    return {
-      label: 'Integration by parts',
-      hint: `${mark('∫u dv = uv − ∫v du')} (choose ${mark('u')} by LIATE: Log, Inverse-trig, Algebraic, Trig, Exponential)`,
-    };
+    return TABLE_RULE;
   }
   const evenPower = inner.replace(/\s+/g, '').match(new RegExp(`^(?:[\\d./*]+\\*?)?(sin|cos)\\((?:\\d+(?:\\.\\d+)?\\*?)?${v}\\)\\^(\\d+)$`, 'i'));
   if ((varFactors.length >= 2 && families.size === 1 && families.has('trig')) || (evenPower && Number(evenPower[2]) % 2 === 0)) {
@@ -237,7 +246,7 @@ export function classifyIntegralRule(term, variable) {
 
   // Anything else the engine integrates directly is a table antiderivative
   // — say so, never "Power rule" (which used to be the fallback label).
-  return { label: 'Table antiderivative', hint: 'a standard antiderivative from the table, verified by differentiating the result' };
+  return TABLE_RULE;
 }
 
 // c/(p + q·x²) → arctan, c/√(p − q·x²) → arcsin, for positive numeric p, q.

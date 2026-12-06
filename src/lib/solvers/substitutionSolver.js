@@ -95,6 +95,14 @@ function candidateInner(term, variable) {
     if (den.startsWith('(') && readGroup(den, 0) === den.slice(1, -1)) den = den.slice(1, -1).trim();
     if (hasVar(den) && den !== variable) found.add(den);
   }
+  // A candidate with a leading minus also goes in sign-stripped: for
+  // x³·e^(−x²), u = −x² leaves a leftover x² that subst cannot read as −u,
+  // while u = x² reads e^(−x²) as e^(−u) and the leftover as u itself
+  // (December 2026 review). The wrong one of the pair simply declines.
+  for (const c of [...found]) {
+    const stripped = c.replace(/^\s*-\s*/, '');
+    if (stripped !== c && hasVar(stripped) && stripped !== variable) found.add(stripped);
+  }
   // Never the whole integrand: ∫f dx with u = f needs f/f′ to be a function
   // of f, which the direct rules have already covered, and simplify spent
   // 16 s finding that √(1 + x^4)/(√(1 + x^4))′ is not one (1.68.7).

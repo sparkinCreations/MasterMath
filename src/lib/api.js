@@ -12,6 +12,7 @@ import { STATUS, parseError, solved, unsupported } from './solutionEnvelope.js';
 import { bareFunctionName, bareFunctionRefusal, beautify, splitVariableProducts, stripOuterParens } from './solvers/solverUtils.js';
 import { mark } from './mathMarkers.js';
 import { readPlainEnglish } from './plainEnglish.js';
+import { readCasCall } from './api/casCalls.js';
 import { syntaxProblem } from './syntaxCheck.js';
 import {
   detectTopic,
@@ -163,6 +164,13 @@ const beautifyText = (s) => String(s).replace(/\*/g, '·').replace(/\^2\b/g, '²
 // does not solve either, the original refusal stands, with its hint.
 const PRODUCT_WORD = /^"([a-z]{2,3})" is not a known function, constant or variable\./i;
 export async function solveProblem(problem, topic) {
+  // A whole-input calculator-style call — integrate(f, x, 0, inf),
+  // diff(f, x), limit(f, x, 0), solve(f, x) — is read as the app's own
+  // notation first (casCalls.js), and the answer says how it was read.
+  // Translated text never matches again, so the recursive calls below
+  // translate nothing twice and the note is added once, here.
+  const cas = readCasCall(problem);
+  if (cas) problem = cas.text;
   let result = await solveProblemOnce(problem, topic);
   let text = problem;
   const read = [];
@@ -179,6 +187,9 @@ export async function solveProblem(problem, topic) {
   }
   if (read.length && result?.status !== 'parse_error') {
     result.warnings = [...(result.warnings || []), `Read ${read.join(' and ')}: letters side by side are multiplied. If you meant something else, write it with * or a function name.`];
+  }
+  if (cas && result && result.status !== STATUS.PARSE_ERROR) {
+    result.warnings = [`Read the calculator-style call as "${cas.text}". MasterMath's own notation works directly next time.`, ...(result.warnings || [])];
   }
   return result;
 }

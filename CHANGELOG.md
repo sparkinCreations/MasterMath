@@ -5,7 +5,35 @@ All notable changes to MasterMath will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.78.0] - 2026-12-06
+
+### Added
+- **Calculator-style calls read as MasterMath notation** — a whole input of
+  the form `integrate(f, x, 0, inf)` (also SymPy's tuple bounds), `int(f, x)`,
+  `diff(f, x[, n])`, `derivative(f, x)`, `limit(f, x, a[, '+'])`,
+  `solve(f, x)` or `solve([eq1, eq2], [x, y])` is translated to the notation
+  the solvers speak (`∫_a^b f dx`, `d/dx f`, `lim x->a f`,
+  `solve for x: f = 0` — the named unknown is kept, so `solve(a*x + b, a)`
+  answers for `a` — and `eq1; eq2`), and the answer carries a note saying
+  how the call was read.
+  This is the syntax WolframAlpha, SymPy and AI chatbots emit — Google's AI
+  Mode handed out "copy-paste ready inputs for MasterMath" in exactly this
+  form (December 2026 review); each call used to be wrapped in a second ∫,
+  refused as an engine limitation, and told the student the input was
+  "valid mathematical input". A call embedded in a larger expression is
+  left alone and still refuses honestly.
+
+### Changed
+- **Composite products show the u-substitution working** — for a product
+  with a composite transcendental factor (`x³·e^(−x²)`, `x·e^(x²)`,
+  `x·cos(x²)`), the verified u-substitution walkthrough now runs before the
+  direct engine, which used to answer in one jump and hide the `u = g(x)`
+  working. The candidate list also tries a sign-stripped inner (`u = x²`
+  for `e^(−x²)`), whose leftover powers the rewrite can actually absorb.
+- **One-jump answers never cite a method no step shows** — the direct
+  path's rule label for a two-family product is now "Table antiderivative"
+  (matching its Key Insight), never "(Integration by parts)" above an
+  answer with no u or dv in sight (December 2026 review).
 
 ## [1.77.0] - 2026-11-11
 

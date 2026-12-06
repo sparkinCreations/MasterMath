@@ -5,6 +5,8 @@
 import {
   beautify,
   splitTerms,
+  splitTopLevel,
+  hasVariable,
   runAlgebrite,
   rewriteReciprocalTrig,
   isUnevaluatedOperator,
@@ -39,6 +41,11 @@ import {
   integrateByGeneralPartialFractions,
   integrateImproperRational,
 } from './partialFractions.js';
+
+// A function (or e^…) whose argument holds an operator: the mark of a
+// composite factor, so a product carrying one is a u-substitution candidate
+// (sin(x)·cos(x) is not — its arguments are bare).
+const COMPOSITE_FACTOR = /\b(?:sin|cos|tan|sec|csc|cot|exp|ln|log|sqrt)\s*\(\s*[^()]*[+\-*/^][^()]*\)|e\s*\^\s*\(\s*[^()]*[+\-*/^][^()]*\)/i;
 
 /**
  * Integrate one additive term. A by-parts term returns its full walkthrough;
@@ -139,6 +146,21 @@ export async function integrateTerm(term, variable, Algebrite) {
     if (parts) {
       const improper = integrateImproperRational(term, variable, Algebrite);
       if (improper) return { antideriv: improper.antiderivative, steps: improper.steps, method: 'partial fractions', term };
+    }
+  }
+
+  // A product with a composite transcendental factor — x³·e^(−x²),
+  // x·cos(x²) — is a u-substitution in disguise, and the walkthrough must
+  // come from the structure before the engine answers: Algebrite integrates
+  // these in one jump, and the jump hid the u = g(x) working the student
+  // needs (December 2026 review; the same ordering rule as inverse trig
+  // above). The guess is verified by differentiation, so a miss declines
+  // and the direct attempt proceeds unchanged. Products whose by-parts
+  // walkthrough applies never reach here: needsByParts took them earlier.
+  if (COMPOSITE_FACTOR.test(term) && splitTopLevel(term, '*').filter((f) => hasVariable(f, variable)).length >= 2) {
+    const sub = integrateBySubstitution(rewriteReciprocalTrig(term), variable, Algebrite);
+    if (sub) {
+      return { antideriv: sub.antiderivative, steps: sub.steps, method: 'substitution', term };
     }
   }
 

@@ -2039,3 +2039,36 @@ test('regression: Algebrite is never handed an assignment, so no solve can poiso
     assert.equal((await solveProblem('d/dx (x + y)', 'auto')).answer, "f'(x) = 1", `after ${first}`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// ∫ x³·e^(−x²) dx (December 2026 review): the step read "(Integration by
+// parts)" above a one-jump Algebrite answer with no u or dv in sight, while
+// the first Key Insight called it a table entry. Two fixes hold together:
+// the classifier never labels a one-jump answer with a method no step shows,
+// and the u-substitution walkthrough now runs before the direct engine for
+// a product with a composite factor — including the sign-stripped candidate
+// u = x² that e^(−x²) needs.
+// ---------------------------------------------------------------------------
+test('regression: composite products get the substitution walkthrough, never a bare by-parts tag', async () => {
+  for (const [problem, u, answer] of [
+    ['x^3 * e^(-x^2)', 'u = x^2', /-1\/2\*e\^\(-x\^2\)\*\(x\^2 \+ 1\)/],
+    ['x*e^(x^2)', 'u = x^2', /1\/2\*e\^\(x\^2\)/],
+    ['x*cos(x^2)', 'u = x^2', /1\/2\*sin\(x\^2\)/],
+  ]) {
+    const r = await solvePlain(problem, 'integrals');
+    const text = r.steps.join('\n');
+    assert.match(text, new RegExp(`Let ${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), problem);
+    assert.match(text, /Check by differentiating/, problem);
+    assert.doesNotMatch(text, /Integration by parts/, problem);
+    assert.match(r.answer, answer, problem);
+  }
+  // The classifier itself: a two-family product that still reaches the
+  // direct path is a table entry, never a method with no steps behind it.
+  const { classifyIntegralRule } = await import('../src/lib/solvers/integrals/rules.js');
+  assert.equal(classifyIntegralRule('x^3*e^(-x^2)', 'x').label, 'Table antiderivative');
+  // A genuine by-parts term keeps its full walkthrough and its name.
+  const walkthrough = await solvePlain('x*cos(x)', 'integrals');
+  const walkthroughText = walkthrough.steps.join('\n');
+  assert.match(walkthroughText, /integration by parts/i);
+  assert.match(walkthroughText, /Choose the parts: u = x, dv = cos\(x\) dx/);
+});
