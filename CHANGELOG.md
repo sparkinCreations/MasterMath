@@ -5,6 +5,15 @@ All notable changes to MasterMath will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.78.1] - 2026-12-06
+
+### Fixed
+- Dependency security updates for advisories published since mid-November,
+  which failed CI's `npm audit --omit=dev` gate: dompurify 3.4.17 → 3.5.1
+  (SAFE_FOR_TEMPLATES bypasses) and react-router 7.18.3 → 7.18.7 (SSR DoS,
+  prototype pollution, meta-refresh XSS). Lockfile only — both stay inside
+  the ranges package.json already declares.
+
 ## [1.78.0] - 2026-12-06
 
 ### Added
