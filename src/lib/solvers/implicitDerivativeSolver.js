@@ -20,7 +20,7 @@
 // curve, and F_y = 0 there means a vertical tangent (or, with F_x = 0 too,
 // a singular point) — dy/dx is undefined, and the answer says why.
 
-import { math, beautify, splitTerms, loadAlgebrite, runAlgebrite, formatNumber, rewriteReciprocalTrig, mark, splitVariableProducts } from './solverUtils.js';
+import { math, beautify, splitTerms, loadAlgebrite, runAlgebrite, formatNumber, rewriteReciprocalTrig, mark, splitVariableProducts, functionRoots } from './solverUtils.js';
 import { parseMathExpression } from '../mathParser.js';
 import { implicitWindow } from '../graphSampling.js';
 import { solved, unsupported, undefinedValue } from '../solutionEnvelope.js';
@@ -28,7 +28,7 @@ import { solved, unsupported, undefinedValue } from '../solutionEnvelope.js';
 // Algebrite's natural log is log(); students read ln(). Results only.
 // Square roots as √, and no parentheses around a lone denominator such as
 // /(cos(y)) or /(√x) — but /(2y) keeps them.
-const show = (s) => beautify(s)
+const show = (s) => functionRoots(beautify(s))
   .replace(/(?<![a-z])log\(/g, 'ln(')
   .replace(/(?<![a-z])exp\(([a-z]|\d+)\)/g, 'e^$1')
   .replace(/(?<![a-z])exp\(([^()]+)\)/g, 'e^($1)')

@@ -429,13 +429,57 @@ export function tryLeadingTerms(Algebrite, func, variable, target) {
   const toward = target === Infinity ? '∞' : '−∞';
   const pow = (d) => (d === 1 ? v : `${v}^${d}`);
   const method = 'leading terms + numeric check';
+  // The fraction after every term is divided by x^dd, written out:
+  // (3x² + 1)/(x² − 5) = (3 + 1/x²)/(1 − 5/x²). The working a course shows;
+  // before December 2026 the step only described it. Whole-number and
+  // fraction coefficients only (a letter coefficient keeps the description).
+  const divided = (p, deg) => {
+    const terms = [];
+    const vanishing = [];
+    for (let k = deg; k >= 0; k -= 1) {
+      const c = String(Algebrite.run(`coeff(${p}, ${v}, ${k})`)).trim();
+      if (c === '0') continue;
+      const m = c.match(/^(-?)(\d+)(?:\/(\d+))?$/);
+      if (!m) return null;
+      const [, sign, n, d] = m;
+      const e = k - dd;
+      let body;
+      if (e === 0) body = d ? `${n}/${d}` : n;
+      else if (e > 0) body = `${d ? `(${n}/${d})` : n === '1' ? '' : n}${pow(e)}`;
+      else {
+        body = `${n}/${d ? `(${d}${pow(-e)})` : pow(-e)}`;
+        vanishing.push(body);
+      }
+      terms.push(terms.length ? ` ${sign ? '-' : '+'} ${body}` : `${sign}${body}`);
+    }
+    return terms.length ? { text: terms.join(''), count: terms.length, vanishing } : null;
+  };
+  const top = dd > 0 ? divided(parts.num, dn) : null;
+  const bottom = top ? divided(parts.den, dd) : null;
+  const wrap = (side) => (side.count > 1 || side.text.includes('/') ? `(${side.text})` : side.text);
+  // One term over one term (1/x, 5/x²) has nothing to divide through.
+  const worthShowing = top && bottom && (top.count > 1 || bottom.count > 1) && beautify(func).length <= 70;
+  const shownFraction = worthShowing ? `${beautify(func)} = ${bottom.text === '1' ? top.text : `${wrap(top)}/${wrap(bottom)}`}` : null;
+  const gone = shownFraction ? [...new Set([...top.vanishing, ...bottom.vanishing])] : [];
+  const goneText = gone.length === 0
+    ? ''
+    : gone.length <= 4
+      ? `${gone.map((t) => mark(`${t} → 0`)).join(', ')}`
+      : `every term with ${mark(v)} in its denominator ${mark('→ 0')}`;
 
   if (dn < dd) {
-    const steps = [
-      `For a limit at ${toward}, only the highest powers matter. The numerator has degree ${dn} and the denominator degree ${dd}.`,
-      `Divide numerator and denominator by ${mark(pow(dd))}: every numerator term becomes a multiple of ${mark(`1/${v}^k`)} and ${mark('→ 0')}, while the denominator ${mark(`→ ${beautify(cd)}`)}.`,
-      'So the limit is 0 — the denominator grows faster.',
-    ];
+    const steps = shownFraction
+      ? [
+        `For a limit at ${toward}, only the highest powers matter. The numerator has degree ${dn} and the denominator degree ${dd}.`,
+        `Divide every term of the numerator and the denominator by ${mark(pow(dd))}, the highest power in the denominator: ${mark(shownFraction)}.`,
+        `As ${mark(`${v} → ${toward}`)}, a constant over a power of ${mark(v)} ${mark('→ 0')}${goneText ? `: ${goneText}` : ''}. The numerator ${mark('→ 0')} and the denominator ${mark(`→ ${beautify(cd)}`)}.`,
+        `So the limit is ${mark(`0/${/^-/.test(cd) ? `(${beautify(cd)})` : beautify(cd)} = 0`)} — the denominator grows faster.`,
+      ]
+      : [
+        `For a limit at ${toward}, only the highest powers matter. The numerator has degree ${dn} and the denominator degree ${dd}.`,
+        `Divide numerator and denominator by ${mark(pow(dd))}: every numerator term becomes a multiple of ${mark(`1/${v}^k`)} and ${mark('→ 0')}, while the denominator ${mark(`→ ${beautify(cd)}`)}.`,
+        'So the limit is 0 — the denominator grows faster.',
+      ];
     return { steps, answer: '0', verified: verifyInfiniteLimit(func, v, target, 0), verificationMethod: method };
   }
   if (dn === dd) {
@@ -444,11 +488,19 @@ export function tryLeadingTerms(Algebrite, func, variable, target) {
     if (!Number.isFinite(value)) return null;
     const exact = rationalText(value);
     const shown = exact && !Number.isInteger(value) ? `${exact} (≈ ${formatNumber(value)})` : formatNumber(value);
-    const steps = [
-      `For a limit at ${toward}, only the highest powers matter. Numerator and denominator both have degree ${dn}.`,
-      `Divide numerator and denominator by ${mark(pow(dn))}: every lower term becomes a multiple of ${mark(`1/${v}^k`)} and ${mark('→ 0')}, leaving the leading coefficients ${mark(`${beautify(cn)}/${beautify(cd)}`)}.`,
-      `So the limit is ${mark(shown)}.`,
-    ];
+    const coefficients = `${beautify(cn)}/${/^-/.test(cd) ? `(${beautify(cd)})` : beautify(cd)}`;
+    const steps = shownFraction
+      ? [
+        `For a limit at ${toward}, only the highest powers matter. Numerator and denominator both have degree ${dn}.`,
+        `Divide every term of the numerator and the denominator by ${mark(pow(dn))}, the highest power: ${mark(shownFraction)}.`,
+        `As ${mark(`${v} → ${toward}`)}, a constant over a power of ${mark(v)} ${mark('→ 0')}${goneText ? `: ${goneText}` : ''}. That leaves the leading coefficients ${mark(coefficients)}.`,
+        `So the limit is ${mark(shown)}.`,
+      ]
+      : [
+        `For a limit at ${toward}, only the highest powers matter. Numerator and denominator both have degree ${dn}.`,
+        `Divide numerator and denominator by ${mark(pow(dn))}: every lower term becomes a multiple of ${mark(`1/${v}^k`)} and ${mark('→ 0')}, leaving the leading coefficients ${mark(coefficients)}.`,
+        `So the limit is ${mark(shown)}.`,
+      ];
     return { steps, answer: shown, verified: verifyInfiniteLimit(func, v, target, value), verificationMethod: method };
   }
   const ratioSign = Math.sign(Number(math.evaluate(cn)) / Number(math.evaluate(cd)));
@@ -463,11 +515,27 @@ export function tryLeadingTerms(Algebrite, func, variable, target) {
     ];
     return { steps, answer, verified: verifyInfiniteLimit(func, v, target, answer), verificationMethod: method };
   }
-  const steps = [
-    `For a limit at ${toward}, only the highest powers matter. The numerator has degree ${dn}, the denominator degree ${dd}.`,
-    `Divide numerator and denominator by ${mark(pow(dd))}: the quotient behaves like ${mark(`(${beautify(cn)}/${beautify(cd)})·${pow(dn - dd)}`)}, which grows without bound.`,
-    `As ${mark(`${v} → ${toward}`)}, that goes to ${mark(answer)}, so the limit is ${mark(answer)}.`,
-  ];
+  // The leading behaviour, written as a course writes it: x, −2x, (3/2)·x²
+  // — not (1/1)·x.
+  const ratioText = (() => {
+    const r = String(Algebrite.run(`simplify((${cn})/(${cd}))`)).trim();
+    if (isAlgebriteFailure(r)) return `(${beautify(cn)}/${beautify(cd)})·${pow(dn - dd)}`;
+    if (r === '1') return pow(dn - dd);
+    if (r === '-1') return `-${pow(dn - dd)}`;
+    return /^-?\d+$/.test(r) ? `${r}${pow(dn - dd)}` : `(${beautify(r)})·${pow(dn - dd)}`;
+  })();
+  const steps = shownFraction
+    ? [
+      `For a limit at ${toward}, only the highest powers matter. The numerator has degree ${dn}, the denominator degree ${dd}.`,
+      `Divide every term of the numerator and the denominator by ${mark(pow(dd))}, the highest power in the denominator: ${mark(shownFraction)}.`,
+      `As ${mark(`${v} → ${toward}`)}, a constant over a power of ${mark(v)} ${mark('→ 0')}${goneText ? `: ${goneText}` : ''}. The denominator ${mark(`→ ${beautify(cd)}`)}, and the numerator behaves like ${mark(top.text.split(/ [+-] /)[0])}${top.text.split(/ [+-] /)[0] === ratioText ? '' : `, so the quotient behaves like ${mark(ratioText)}`}, which grows without bound.`,
+      `As ${mark(`${v} → ${toward}`)}, ${mark(ratioText)} goes to ${mark(answer)}, so the limit is ${mark(answer)}.`,
+    ]
+    : [
+      `For a limit at ${toward}, only the highest powers matter. The numerator has degree ${dn}, the denominator degree ${dd}.`,
+      `Divide numerator and denominator by ${mark(pow(dd))}: the quotient behaves like ${mark(ratioText)}, which grows without bound.`,
+      `As ${mark(`${v} → ${toward}`)}, that goes to ${mark(answer)}, so the limit is ${mark(answer)}.`,
+    ];
   return { steps, answer, verified: verifyInfiniteLimit(func, v, target, answer), verificationMethod: method };
 }
 

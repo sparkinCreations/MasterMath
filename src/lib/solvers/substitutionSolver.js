@@ -112,17 +112,62 @@ function candidateInner(term, variable) {
   return [...found].sort((a, b) => b.length - a.length);
 }
 
+// The walkthrough, as it is taught: choose the inside, compute its
+// differential, pull that whole factor out of the integrand (never
+// "dx = du/…": the du-factor is replaced in one piece), integrate in the new
+// letter, substitute back, check. `letter` is u, or w when the integral in
+// the new letter goes on to integration by parts and needs u and dv for
+// itself; `inner` is that integral's own working, shown in place of the
+// one-line result.
+// A + or − outside every bracket (after a leading sign).
+const hasTopLevelSum = (text) => {
+  let depth = 0;
+  const t = String(text).trim();
+  for (let i = 1; i < t.length; i += 1) {
+    if (t[i] === '(') depth += 1;
+    else if (t[i] === ')') depth -= 1;
+    else if (depth === 0 && (t[i] === '+' || t[i] === '-') && !/[*/^(]/.test(t[i - 1])) return true;
+  }
+  return false;
+};
+
+export function substitutionSteps({ term, v, u, du, ratio, inU, H, back, letter = 'u', inner = null }) {
+  const L = letter;
+  const dL = `d${L}`;
+  const shownTerm = beautify(term);
+  const shownDu = lnify(du);
+  // (2x + 1) dx: a differential that is a sum keeps its brackets.
+  const duDx = `${hasTopLevelSum(shownDu) ? `(${shownDu})` : shownDu} d${v}`;
+  const shownRatio = ratio ? lnify(ratio) : null;
+  const pulledOut = shownRatio && shownRatio.length <= 70
+    ? `. Pull the factor ${mark(`${duDx}`)} out, ${mark(`${shownTerm} d${v} = (${shownRatio})·(${duDx})`)}, then replace it by ${mark(dL)} and ${mark(beautify(u))} by ${mark(L)}:`
+    : ':';
+  return [
+    `The integrand contains ${mark(beautify(u))} inside a function, and its derivative ${mark(`d/d${v}(${beautify(u)}) = ${shownDu}`)} appears as a factor (up to a constant) — the shape ${mark(`g′(${v})·h(g(${v}))`)} that u-substitution is made for.`,
+    `Let ${mark(`${L} = ${beautify(u)}`)}${L === 'u' ? '' : ` (${mark(L)} rather than ${mark('u')}: the integration by parts that follows needs ${mark('u')} and ${mark('dv')} for itself)`}. Then ${mark(`${dL} = ${duDx}`)} — so wherever ${mark(`${duDx}`)} appears in the integrand it becomes ${mark(dL)}, and a constant multiple of it becomes the same multiple of ${mark(dL)}.`,
+    `Rewrite the integrand in terms of ${mark(L)}${pulledOut} ${mark(`∫(${shownTerm}) d${v} = ∫(${lnify(inU)}) ${dL}`)}.`,
+    ...(inner
+      ? [`The integral in ${mark(L)} calls for integration by parts:`, ...inner.map((t) => `  ${t}`)]
+      : [`Integrate in ${mark(L)}: ${mark(`∫(${lnify(inU)}) ${dL} = ${lnify(H)}`)}.`]),
+    `Substitute back ${mark(`${L} = ${beautify(u)}`)}: ${mark(lnify(back))}.`,
+    `Check by differentiating: ${mark(`d/d${v}[${lnify(back)}] = ${shownTerm}`)} ✓`,
+  ];
+}
+
 /**
  * Try to integrate `term` with respect to `variable` by u-substitution.
- * Returns { antiderivative, steps, u } or null.
+ * Returns { antiderivative, steps, u, du, ratio, inU, H } or null: the pieces
+ * let a caller rebuild the walkthrough with the integral in u worked out.
+ * `only`, when given, says which candidates for u may be tried.
  */
-export function integrateBySubstitution(term, variable, Algebrite) {
+export function integrateBySubstitution(term, variable, Algebrite, { only = null } = {}) {
   if (!Algebrite) return null;
   const A = Algebrite;
   const v = variable;
   const varRe = new RegExp(`\\b${v}\\b`);
 
   for (const u of candidateInner(term, v)) {
+    if (only && !only(u)) continue;
     const du = runAlgebrite(A, `d(${u}, ${v})`);
     if (!du || du === '0') continue;
 
@@ -130,6 +175,7 @@ export function integrateBySubstitution(term, variable, Algebrite) {
     const ratio = runAlgebrite(A, `simplify((${term}) / (${du}))`);
     if (!ratio) continue;
     let inU = runAlgebrite(A, `simplify(subst(u, ${u}, ${ratio}))`);
+    let ratioUsed = true;
     // Algebrite may have normalised the ratio into a form where u no longer
     // appears literally: (x+1)/(x²+2x) ÷ (2x+2) simplifies to 1/(2x²+4x), in
     // which "x²+2x" cannot be substituted. For a denominator candidate the
@@ -142,7 +188,7 @@ export function integrateBySubstitution(term, variable, Algebrite) {
         if (den.startsWith('(') && readGroup(den, 0) === den.slice(1, -1)) den = den.slice(1, -1).trim();
         if (den === u) {
           const k = runAlgebrite(A, `simplify((${parts[0]}) / (${du}))`);
-          if (k && !varRe.test(k)) inU = `${k}/u`;
+          if (k && !varRe.test(k)) { inU = `${k}/u`; ratioUsed = false; }
         }
       }
     }
@@ -160,15 +206,11 @@ export function integrateBySubstitution(term, variable, Algebrite) {
     const check = runAlgebrite(A, `simplify(d(${back}, ${v}) - (${term}))`);
     if (check !== '0' && !derivativeMatchesNumerically(back, term, v)) continue;
 
-    const steps = [
-      `The integrand contains ${mark(beautify(u))} inside a function, and its derivative ${mark(`d/d${v}(${beautify(u)}) = ${beautify(du)}`)} appears as a factor (up to a constant) — the shape ${mark(`g′(${v})·h(g(${v}))`)} that u-substitution is made for.`,
-      `Let ${mark(`u = ${beautify(u)}`)}. Then ${mark(`du = ${beautify(du)} d${v}`)} — so wherever ${mark(`${beautify(du)} d${v}`)} appears in the integrand it becomes ${mark('du')}, and a constant multiple of it becomes the same multiple of ${mark('du')}.`,
-      `Rewrite the integrand in terms of ${mark('u')}: ${mark(`∫(${beautify(term)}) d${v} = ∫(${lnify(inU)}) du`)}.`,
-      `Integrate in ${mark('u')}: ${mark(`∫(${lnify(inU)}) du = ${lnify(H)}`)}.`,
-      `Substitute back ${mark(`u = ${beautify(u)}`)}: ${mark(lnify(back))}.`,
-      `Check by differentiating: ${mark(`d/d${v}[${lnify(back)}] = ${beautify(term)}`)} ✓`,
-    ];
-    return { antiderivative: back, steps, u };
+    // The pulled-out form is shown only when it was really used: the
+    // denominator fallback above never rewrote the ratio itself.
+    const shownRatio = ratioUsed ? ratio : null;
+    const steps = substitutionSteps({ term, v, u, du, ratio: shownRatio, inU, H, back });
+    return { antiderivative: back, steps, u, du, ratio: shownRatio, inU, H };
   }
   return null;
 }

@@ -219,7 +219,7 @@ export function derivativeDomain(original, derivative, variable, Algebrite) {
       }
     }
     // x^(1/2), (ax+b)^(1/2)
-    const half = /(?:\(([^()]+)\)|(?<![a-z])([a-z]))\^\(1\/2\)/g;
+    const half = /(?:(?<![a-z])\(([^()]+)\)|(?<![a-z])([a-z]))\^\(1\/2\)/g;
     let m;
     while ((m = half.exec(t)) !== null) {
       const arg = (m[1] || m[2]).trim();

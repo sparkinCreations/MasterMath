@@ -36,6 +36,7 @@ export {
   hasVariable,
   piForm,
   exactForm,
+  functionRoots,
   exactDecimals,
   decimalsAsFractions,
   exactDecimalSigns,

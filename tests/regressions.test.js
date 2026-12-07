@@ -80,7 +80,9 @@ test('regression: continuous limits still use direct substitution', async () => 
 test('regression: d/dx sec(x) is evaluated, not the literal d(sec(x),x)', async () => {
   const r = await solveDerivative('sec(x)');
   assert.doesNotMatch(r.answer, /d\(sec/);
-  assert.match(r.answer, /sin\(x\)/); // sec'(x) = sin(x)/cos^2(x)
+  // The table form, as the rule line above it says (December 2026): it read
+  // sin(x)/(cos(x)^2).
+  assert.equal(r.answer, "f'(x) = sec(x)*tan(x)");
 });
 
 test('regression: d/dx csc(x) and cot(x) are evaluated', async () => {
@@ -2051,7 +2053,7 @@ test('regression: Algebrite is never handed an assignment, so no solve can poiso
 // ---------------------------------------------------------------------------
 test('regression: composite products get the substitution walkthrough, never a bare by-parts tag', async () => {
   for (const [problem, u, answer] of [
-    ['x^3 * e^(-x^2)', 'u = x^2', /-1\/2\*e\^\(-x\^2\)\*\(x\^2 \+ 1\)/],
+    ['x^3 * e^(-x^2)', 'w = x^2', /-1\/2\*e\^\(-x\^2\)\*\(x\^2 \+ 1\)/],
     ['x*e^(x^2)', 'u = x^2', /1\/2\*e\^\(x\^2\)/],
     ['x*cos(x^2)', 'u = x^2', /1\/2\*sin\(x\^2\)/],
   ]) {
@@ -2059,9 +2061,28 @@ test('regression: composite products get the substitution walkthrough, never a b
     const text = r.steps.join('\n');
     assert.match(text, new RegExp(`Let ${u.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), problem);
     assert.match(text, /Check by differentiating/, problem);
-    assert.doesNotMatch(text, /Integration by parts/, problem);
+    // Never the bare tag "(Integration by parts)" on a one-line answer.
+    assert.doesNotMatch(text, /\(Integration by parts\)/, problem);
     assert.match(r.answer, answer, problem);
   }
+  // The second half of x³·e^(−x²) is worked, not jumped (December 2026):
+  // "Integrate in u: ∫(1/2·u·e^(−u)) du = …" was the by-parts half of the
+  // problem in one line. The substitution takes w, since by parts needs u.
+  const twoStage = (await solvePlain('x^3 * e^(-x^2)', 'integrals')).steps.join('\n');
+  assert.match(twoStage, /Let w = x\^2 \(w rather than u: the integration by parts that follows needs u and dv for itself\)\. Then dw = 2x dx/);
+  assert.match(twoStage, /Pull the factor 2x dx out, x\^3\*e\^\(-x\^2\) dx = \(1\/2\*x\^2\*e\^\(-x\^2\)\)·\(2x dx\), then replace it by dw and x\^2 by w: ∫\(x\^3\*e\^\(-x\^2\)\) dx = ∫\(1\/2\*w\*e\^\(-w\)\) dw/);
+  assert.match(twoStage, /The integral in w calls for integration by parts:\n {2}Apply integration by parts \(∫u dv = uv − ∫v du\):\n {2}Choose the parts: u = 1\/2\*w, dv = e\^\(-w\) dw/);
+  assert.match(twoStage, /Substitute back w = x\^2: -1\/2\*e\^\(-x\^2\)\*\(x\^2 \+ 1\)\./);
+  assert.doesNotMatch(twoStage, /Integrate in [uw]:/);
+  // The second insight still names the pieces this integral chose.
+  assert.match((await solvePlain('x^3 * e^(-x^2)', 'integrals')).tips[1], /^Here: w = x\^2, dw = 2x dx, so /);
+  // A sum inside goes back in whole, as it is written by hand.
+  assert.equal((await solvePlain('x*ln(x^2+1)', 'integrals')).answer, '∫(x*ln(x^2 + 1)) dx = 1/2*(x^2 + 1)*ln(x^2 + 1) - 1/2*(x^2 + 1) + C');
+  // A one-stage substitution keeps u, and shows the du-factor pulled out
+  // whole (never "dx = du/…", as the test above this section holds).
+  const oneStage = (await solvePlain('x*cos(x^2)', 'integrals')).steps.join('\n');
+  assert.match(oneStage, /Pull the factor 2x dx out, x\*cos\(x\^2\) dx = \(1\/2\*cos\(x\^2\)\)·\(2x dx\), then replace it by du and x\^2 by u: ∫\(x\*cos\(x\^2\)\) dx = ∫\(1\/2\*cos\(u\)\) du\./);
+  assert.match(oneStage, /Integrate in u: ∫\(1\/2\*cos\(u\)\) du = 1\/2\*sin\(u\)\./);
   // The classifier itself: a two-family product that still reaches the
   // direct path is a table entry, never a method with no steps behind it.
   const { classifyIntegralRule } = await import('../src/lib/solvers/integrals/rules.js');

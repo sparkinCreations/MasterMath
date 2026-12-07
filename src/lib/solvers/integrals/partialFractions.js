@@ -225,14 +225,67 @@ export function integrateByPartialFractions(term, variable, Algebrite) {
     if (Number.isFinite(expected) && Number.isFinite(got) && Math.abs(expected - got) > 1e-4 * (1 + Math.abs(expected))) return null;
   }
   const factorText = (r) => { const val = math.evaluate(r); const rt = Number.isInteger(val) ? String(val) : beautify(r); return val === 0 ? v : (val < 0 ? `(${v} + ${rt.replace(/^-/, '')})` : `(${v} - ${rt})`); };
-  const fracText = rootList.map((r, i) => { const c = beautify(coefs[i]); return `${c === '1' ? '' : c === '-1' ? '-' : `${c}·`}1/${factorText(r)}`; }).join(' + ').replace(/\+ -/g, '− ');
-  const denFactored = rootList.map(factorText).join('');
+  // A coefficient of 0 has no fraction: its factor cancels with the numerator.
+  const kept = rootList.map((r, i) => ({ r, c: beautify(coefs[i]) })).filter((t) => t.c !== '0');
+  if (!kept.length) return null;
+  // √2, not 2^(1/2), for a root that is a surd (the answer already says √2).
+  const surds = (s) => (/\^\(1\/2\)/.test(s) ? lnify(s) : s);
+  const fracText = surds(kept.map(({ r, c }) => `${c === '1' ? '' : c === '-1' ? '-' : `${c}·`}1/${factorText(r)}`).join(' + ').replace(/\+ -/g, '− '));
+  // The leading coefficient belongs to the factorisation: 2x² − 2 is
+  // 2(x + 1)(x − 1), not (x + 1)(x − 1).
+  const leadRaw = String(Algebrite.run(`coeff(${den}, ${v}, ${degD})`)).trim();
+  const lead = leadRaw === '1' ? '' : leadRaw === '-1' ? '-' : /^-?\d+$/.test(leadRaw) ? leadRaw : `(${beautify(leadRaw)})`;
+  const factors = rootList.map(factorText);
+  const denFactored = surds(`${lead}${bareFirst(factors, v).join('')}`);
+  const alreadyFactored = splitTopLevel(String(den).trim(), '*').filter((f) => hasVariable(f, v)).length === degD && !hasTopLevelSum(String(den).trim());
+  const working = setUpAndSolve({ Algebrite, term, num, v, rootList, coefs, dDen, factors, lead, denFactored });
   const steps = [
-    `${mark(`∫(${beautify(term)}) d${v}`)} — a proper rational function whose denominator factors into distinct linear factors: ${mark(`${beautify(den)} = ${denFactored}`)}.`,
-    `Partial fractions: ${mark(`${beautify(term)} = ${fracText}`)}. Each coefficient is ${mark('N(r)/D′(r)')} at the root ${mark('r')} (the cover-up method).`,
+    alreadyFactored
+      ? `${mark(`∫(${beautify(term)}) d${v}`)} — a proper rational function whose denominator is a product of distinct linear factors.`
+      : `${mark(`∫(${beautify(term)}) d${v}`)} — a proper rational function whose denominator factors into distinct linear factors: ${mark(`${beautify(den)} = ${denFactored}`)}.`,
+    ...(working || []),
+    `Partial fractions: ${mark(`${beautify(term)} = ${fracText}`)}.${working ? '' : ` Each coefficient is ${mark('N(r)/D′(r)')} at the root ${mark('r')} (the cover-up method).`}`,
     `Integrate each piece (${mark(`∫ 1/(${v} − r) d${v} = ln|${v} − r|`)}): ${mark(lnify(antiSimple))}.`,
   ];
   return { antiderivative: antiSimple, steps };
+}
+
+// x(x + 1), not (x + 1)x: a bare variable is written before the brackets.
+const bareFirst = (factors, v) => [...factors.filter((f) => f === v), ...factors.filter((f) => f !== v)];
+
+// The working behind the coefficients, as it is done by hand: one unknown
+// letter over each factor, both sides multiplied by the denominator, then
+// each root substituted — every term but one vanishes there, which leaves
+// one letter at a time. Shown when the roots are rational and there are at
+// most four (A to D); otherwise the caller names the cover-up method. The
+// number beside each letter is D′(r), the product of the other factors at r
+// times the leading coefficient, so the line is N(r) = D′(r)·A — the same
+// coefficients the caller verified.
+function setUpAndSolve({ Algebrite, term, num, v, rootList, coefs, dDen, factors, lead, denFactored }) {
+  const n = rootList.length;
+  if (n > 4 || !rootList.every((r) => /^-?\d+(?:\/\d+)?$/.test(r))) return null;
+  const letters = ['A', 'B', 'C', 'D'].slice(0, n);
+  const rational = (code) => {
+    try { const out = String(Algebrite.run(code)).trim(); return /^-?\d+(?:\/\d+)?$/.test(out) ? out : null; } catch { return null; }
+  };
+  const times = (c, letter) => (c === '1' ? letter : c === '-1' ? `-${letter}` : c.includes('/') ? `(${c})${letter}` : `${c}${letter}`);
+  const setUp = letters.map((L, i) => `${L}/${factors[i]}`).join(' + ');
+  const cleared = letters.map((L, i) => `${lead}${L}${bareFirst(factors.filter((_, j) => j !== i), v).join('')}`).join(' + ').replace(/\+ -/g, '- ');
+  const found = [];
+  for (let i = 0; i < n; i += 1) {
+    const top = rational(`subst(${rootList[i]}, ${v}, ${num})`);
+    const slope = rational(`subst(${rootList[i]}, ${v}, ${dDen})`);
+    const value = rational(`(${coefs[i]})`);
+    if (top === null || slope === null || value === null || slope === '0') return null;
+    found.push(`${mark(`${v} = ${rootList[i]}`)} gives ${mark(`${top} = ${times(slope, letters[i])}`)}, so ${mark(`${letters[i]} = ${value}`)}`);
+  }
+  const zero = letters.filter((_, i) => rational(`(${coefs[i]})`) === '0');
+  return [
+    `Write one fraction for each factor, with unknown constants on top: ${mark(`${beautify(term)} = ${setUp}`)}.`,
+    `Multiply both sides by ${mark(denFactored)} to clear the denominators: ${mark(`${beautify(num)} = ${cleared}`)}.`,
+    `This holds for every ${mark(v)}, so substitute each root: every term but one is ${mark('0')} there. ${found.join('; ')}.`,
+    ...(zero.length ? [`${zero.map((L) => mark(`${L} = 0`)).join(' and ')}: that factor cancels with the numerator, so it has no fraction.`] : []),
+  ];
 }
 
 // ---------------------------------------------------------------------------

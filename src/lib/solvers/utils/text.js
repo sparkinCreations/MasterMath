@@ -167,7 +167,7 @@ export function lnify(result) {
 }
 
 function lnifyOnce(result) {
-  return beautify(result)
+  return functionRoots(beautify(result))
     // outermost log(...) (one nesting level inside) → ln|...|
     // (?<![a-z]) not \b: beautify writes 4*log(x) as 4log(x).
     .replace(/(?<![a-z])log\(((?:[^()]|\([^()]*\))+)\)/g, 'ln|$1|')
@@ -419,11 +419,17 @@ export function piForm(x) {
   return null;
 }
 
+// A function to the power 1/2 is the root of the whole call: Algebrite
+// writes √(sin x) as sin(x)^(1/2), and a rule that reads "(x)^(1/2)" on its
+// own turned it into sin√(x), the sine of √x (December 2026). Run before
+// any (…)^(1/2) → √(…) rewrite.
+export const functionRoots = (s) => String(s).replace(/(?<![a-z])(sin|cos|tan|sec|csc|cot|arcsin|arccos|arctan|sinh|cosh|tanh|ln|log|exp|abs)\(([^()]*)\)\^\(1\/2\)/g, '√($1($2))');
+
 // A value from Algebrite shown as a textbook writes it: 1/e, √2, ∛2, π/6,
 // e^(x), ln(3) − 3. Shared by the interval solver (its exact values at
 // critical points) and the function analysis (extremum values).
 export function exactForm(text) {
-  const out = beautify(String(text))
+  const out = functionRoots(beautify(String(text)))
     // The real cube root: Algebrite writes ∛(−2) as (−1)^(1/3)·2^(1/3).
     .replace(/\(-1\)\^\(1\/3\)\*/g, '-')
     .replace(/(?<![a-z])(\d+|[a-z])\^\(1\/3\)/g, '∛$1')

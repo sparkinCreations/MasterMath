@@ -5,6 +5,64 @@ All notable changes to MasterMath will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.79.0] - 2026-12-06
+
+### Changed
+- **Textbook working, step by step** — several walkthroughs
+  named the method and gave the result without the lines a textbook writes
+  in between. They now show them:
+  - **u-substitution** pulls the whole `du` factor out before replacing it
+    (`x·cos(x²) dx = (½cos(x²))·(2x dx)`, then `2x dx → du`), brackets a
+    differential that is a sum (`du = (2x + 1) dx`), and when the integral
+    in the new letter needs integration by parts (`x³·e^(−x²)`,
+    `x·ln(x² + 1)`) it works that integral too, under the letter `w` so
+    that `u` and `dv` stay free for the parts.
+  - **x times a root of a quadratic** (`x·√(x² + 1)`, `x·√(4 − x²)`,
+    `x/√(x² + 9)`, `x/(x² + 1)^(3/2)`) is `u =` the polynomial under the
+    root, as every course does it, and the answer keeps that form
+    (`(4 − x²)^(3/2)`). These went through `x = tan θ` and a triangle.
+    With no `x` outside (`√(1 − x²)`, `x²/√(1 − x²)`) the trigonometric
+    substitution stays.
+  - **Definite integrals** work the antiderivative (indented under its own
+    heading, with the method's steps) instead of quoting it, then show each
+    bound substituted — `F(1) = e^1·(1 − 1) = 0` and `F(0) = e^0·(0 − 1) =
+    −1` — and the subtraction `0 − (−1) = 1`. The value is computed exactly
+    as before; only the working shown changed.
+  - **Trig derivatives** come out in the table forms (`sec(x)·tan(x)`,
+    `sec²(x)`, `−csc(x)·cot(x)`), in the product- and chain-rule lines too,
+    never mixing `sec` with `1/cos` in one answer.
+  - **Exponential equations** whose other side is a power of the base
+    compare exponents (`2^x = 8 = 2³`, so `x = 3`; `9^(x + 1) = 27` as
+    `3^(2x + 2) = 3³`) instead of taking logarithms, with the common-base
+    tips. Logarithms are kept for when it is not (`5^x = 7`).
+  - **Limits at ±∞ of a rational function** show the fraction after every
+    term is divided by the highest power — `(3x² + 1)/(2x² − 5) =
+    (3 + 1/x²)/(2 − 5/x²)` — and name the terms that go to 0. A higher
+    degree on top reads "behaves like −x", not `(1/1)·x`.
+  - **Partial fractions** with rational roots set up `A/(x + 1) + B/(x − 1)`,
+    multiply through, and substitute each root to find one constant at a
+    time, before the decomposition line.
+  - **Expand** multiplies out term by term (`x·x + x·(−3) + 2·x + 2·(−3)`),
+    collects like terms, writes a power as a repeated product, applies a
+    leading minus sign last, adds the pieces of a sum, and uses the binomial
+    theorem with its row of Pascal's triangle for a fourth to eighth power.
+
+### Fixed
+- **The square root of a function lost its root** — `d/dx √(sin x)` was
+  shown as `cos(x)/(2sin√(x)), x > 0`: the root on the argument, and a
+  domain that is not the function's. `sin(x)^(1/2)` typed as a power read
+  "Let u = x)^(1/2". Now `cos(x)/(2√(sin(x)))` either way, with the chain
+  rule on `u = sin(x)`.
+- **Partial fractions dropped the leading coefficient** — `2x² − 2` was
+  shown equal to `(x + 1)(x − 1)`; it is `2(x + 1)(x − 1)`. A constant of 0
+  was printed as a fraction (`0·1/(x + 1)`) and is now left out with the
+  reason (the factor cancels); a denominator typed in factors is no longer
+  "factored" into itself; surd roots are written `√2`, not `2^(1/2)`.
+- **Definite integral notation doubled the brackets** of a bracketed
+  integrand (`∫_0^2 ((3x^2 + 2x)) dx`), and read it as a single table term.
+
 ## [1.78.1] - 2026-12-06
 
 ### Fixed
