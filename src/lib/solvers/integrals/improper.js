@@ -12,9 +12,10 @@ import {
   lnify,
   mark,
   piForm,
+  stripOuterParens,
 } from '../solverUtils.js';
 import { unsupported, diverges } from '../../solutionEnvelope.js';
-import { antiderivativeViaTerms } from './terms.js';
+import { workedAntiderivative, antiderivativeLines } from './terms.js';
 import { provedLimitAtInfinity } from '../limits/infinity.js';
 import {
   evalAntiderivNumeric,
@@ -118,7 +119,8 @@ export async function solveImproperInfinite(parsed, notation) {
   const which = lowerInf && upperInf ? 'both limits are infinite' : `the ${upperInf ? 'upper' : 'lower'} limit is ${upperInf ? upperLabel : lowerLabel}`;
   steps.push(`This is an improper integral — ${which}. It is defined as a limit of proper integrals: ${mark(lowerInf && upperInf ? `∫_{-∞}^{∞} f d${v} = lim_{s→-∞} ∫_s^0 f d${v} + lim_{t→∞} ∫_0^t f d${v}` : upperInf ? `∫_${lowerLabel}^∞ f d${v} = lim_{t→∞} ∫_${lowerLabel}^t f d${v}` : `∫_{-∞}^${upperLabel} f d${v} = lim_{s→-∞} ∫_s^${upperLabel} f d${v}`)}.`);
 
-  const F = await antiderivativeViaTerms(integrand, v, Algebrite);
+  const worked = await workedAntiderivative(stripOuterParens(integrand), v, Algebrite);
+  const F = worked ? worked.simple : null;
   if (!F) {
     // No antiderivative: the limit is estimated numerically when the
     // truncated integrals settle (1.57.0); otherwise the honest refusal.
@@ -156,7 +158,7 @@ export async function solveImproperInfinite(parsed, notation) {
     });
   }
   const showF = (t) => lnify(t).replace(/\bexp\(([^()]+)\)/g, 'e^($1)');
-  steps.push(`Antiderivative: ${mark(`F(${v}) = ${showF(F)}`)}.`);
+  steps.push(...antiderivativeLines({ worked, F, variable: v, integrand: stripOuterParens(integrand), plain: `Antiderivative: ${mark(`F(${v}) = ${showF(F)}`)}.`, after: 'the limit comes after' }));
 
   // Each infinite end contributes lim F; each finite end contributes F(bound).
   const ends = [];
@@ -348,7 +350,8 @@ export async function integrateAtSingularEndpoint({ integrand, v, a, b, lowerRaw
     const infinity = (sign) => (sign < 0 ? '−∞' : '+∞');
     if (!singularLo && !singularHi) return null;
 
-    let F = await antiderivativeViaTerms(integrand, v, Algebrite);
+    const worked = await workedAntiderivative(stripOuterParens(integrand), v, Algebrite);
+    let F = worked ? worked.simple : null;
     if (!F) {
       try { F = Algebrite.integral(rewriteReciprocalTrig(integrand), v).toString(); } catch { F = null; }
     }
@@ -411,7 +414,7 @@ export async function integrateAtSingularEndpoint({ integrand, v, a, b, lowerRaw
     const steps = [
       `Evaluate the definite integral ${mark(notation)}.`,
       `The integrand ${mark(beautify(integrand))} is undefined at the endpoint ${why}, so this is an improper integral. The Fundamental Theorem cannot be applied at that point; instead the integral is defined as a limit: ${mark(`${ordered} = ${limitNotation} ${innerBounds} (${beautify(integrand)}) d${v}`)}.${reversed ? ` (The bounds are written in reverse order: ${mark(`${notation.replace(/ \(.*$/, '')} = −${ordered}`)}.)` : ''}`,
-      `Find the antiderivative: ${mark(`F(${v}) = ${lnify(F)}`)}.`,
+      ...antiderivativeLines({ worked, F, variable: v, integrand: stripOuterParens(integrand), plain: `Find the antiderivative: ${mark(`F(${v}) = ${lnify(F)}`)}.`, after: 'the limit comes after' }),
       `Inside the interval the Fundamental Theorem applies: ${mark(`${innerBounds} = F(${singularHi ? 't' : hiEnd.label}) − F(${singularLo ? 's' : loEnd.label}) = ${singularHi ? FofT('t') : (hiEnd.exact ? formatExactValue(hiEnd.exact) : formatNumber(hiEnd.numeric))} − (${singularLo ? FofT('s') : (loEnd.exact ? formatExactValue(loEnd.exact) : formatNumber(loEnd.numeric))})`)}.`,
     ];
 
@@ -546,7 +549,8 @@ export async function integrateAcrossSingularity(integrand, v, a, b, notation, l
     if (!Number.isFinite(atSnapped) || Math.abs(atSnapped) > 1e6) c = snapped;
     if (Math.abs(c - lo) < 1e-9 || Math.abs(c - hi) < 1e-9) return null;
 
-    let F = await antiderivativeViaTerms(integrand, v, Algebrite);
+    const worked = await workedAntiderivative(stripOuterParens(integrand), v, Algebrite);
+    let F = worked ? worked.simple : null;
     if (!F) {
       try { F = Algebrite.integral(integrand, v).toString(); } catch { F = null; }
     }
@@ -589,7 +593,7 @@ export async function integrateAcrossSingularity(integrand, v, a, b, notation, l
         steps: [
           `Evaluate the definite integral ${mark(notation)}.`,
           `The integrand has a vertical asymptote at ${mark(`${v} = ${cShown}`)}, strictly between the bounds, so this is an improper integral. Split it there, each piece taken as a one-sided limit: ${mark(splitText)}.`,
-          `Antiderivative: ${mark(`F(${v}) = ${lnify(F)}`)}.`,
+          ...antiderivativeLines({ worked, F, variable: v, integrand: stripOuterParens(integrand), plain: `Antiderivative: ${mark(`F(${v}) = ${lnify(F)}`)}.`, after: 'the one-sided limits come after' }),
           `Left piece, ${mark(`∫_{${lowerLabel}}^{${cShown}} = lim (s→${cShown}⁻) [F(s) − F(${lowerLabel})]`)}: as ${mark(`s → ${cShown}⁻`)}, ${mark(`F(s) → ${Number.isFinite(Lminus) ? formatNumber(Lminus) : runsTo(-1)}`)} (samples: ${mark(shownLadder(-1))}), so this piece ${Number.isFinite(Lminus) ? 'converges' : 'has no finite value'}.`,
           `Right piece, ${mark(`∫_{${cShown}}^{${upperLabel}} = lim (t→${cShown}⁺) [F(${upperLabel}) − F(t)]`)}: as ${mark(`t → ${cShown}⁺`)}, ${mark(`F(t) → ${Number.isFinite(Lplus) ? formatNumber(Lplus) : runsTo(1)}`)} (samples: ${mark(shownLadder(1))}), so this piece ${Number.isFinite(Lplus) ? 'converges' : 'has no finite value'}.`,
           'The one-sided improper integrals do not both converge, so the integral diverges.',
@@ -615,7 +619,7 @@ export async function integrateAcrossSingularity(integrand, v, a, b, notation, l
       steps: [
         `Evaluate the definite integral ${mark(notation)}.`,
         `The integrand has a vertical asymptote at ${mark(`${v} = ${cShown}`)}, strictly between the bounds, so this is an improper integral. Split it there and take one-sided limits: ${mark(splitText)}.`,
-        `Antiderivative: ${mark(`F(${v}) = ${lnify(F)}`)}.`,
+        ...antiderivativeLines({ worked, F, variable: v, integrand: stripOuterParens(integrand), plain: `Antiderivative: ${mark(`F(${v}) = ${lnify(F)}`)}.`, after: 'the one-sided limits come after' }),
         `Both one-sided limits of ${mark('F')} exist: ${mark(`F(${v}) → ${formatNumber(Lminus)}`)} as ${mark(`${v} → ${cShown}⁻`)} and ${mark(`→ ${formatNumber(Lplus)}`)} as ${mark(`${v} → ${cShown}⁺`)}, so each piece converges.`,
         `Add the pieces: ${mark(`(${formatNumber(Lminus)} − ${formatNumber(Fa)}) + (${formatNumber(Fb)} − ${formatNumber(Lplus)}) = ${valueText}`)}.`,
         `Verified numerically (Simpson's rule on each side): ${mark(`≈ ${formatNumber(check)}`)}.`,

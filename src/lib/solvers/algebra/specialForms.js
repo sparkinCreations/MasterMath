@@ -13,6 +13,7 @@ import {
   mark,
   absBars,
   decimalsAsFractions,
+  linearCoefficients,
 } from '../solverUtils.js';
 import { satisfiesEquation, parseRootsList, prettyRadicals } from './rootsFormat.js';
 import { numericText, asNumber } from './radicals.js';
@@ -113,13 +114,13 @@ export async function solveAbsoluteValueEquation(equation, variable) {
   const gShown = beautify(abs.g);
   const shownC = beautify(cRaw);
   const bars = (t) => absBars(beautify(t)).replace(/\s*=\s*/, ' = ');
-  const steps = [`This is an absolute-value equation: ${bars(equation)}.`];
+  const steps = [`This is an absolute-value equation: ${mark(bars(equation))}.`];
   if (abs.k !== '1' || abs.b !== '0') {
-    steps.push(`First isolate the absolute value${abs.b !== '0' ? `: move the constant ${beautify(abs.b)} across` : ''}${abs.k !== '1' ? `${abs.b !== '0' ? ' and' : ':'} divide by ${beautify(abs.k)}` : ''}: |${gShown}| = ${shownC}.`);
+    steps.push(`First isolate the absolute value${abs.b !== '0' ? `: move the constant ${mark(beautify(abs.b))} across` : ''}${abs.k !== '1' ? `${abs.b !== '0' ? ' and' : ':'} divide by ${mark(beautify(abs.k))}` : ''}: ${mark(`|${gShown}| = ${shownC}`)}.`);
   }
 
   if (c < 0) {
-    steps.push(`An absolute value is never negative — |${gShown}| ≥ 0 for every ${v} — so it can never equal ${shownC}.`);
+    steps.push(`An absolute value is never negative — ${mark(`|${gShown}| ≥ 0`)} for every ${mark(v)} — so it can never equal ${mark(shownC)}.`);
     steps.push('No real solution.');
     return { steps, answer: 'No real solution — an absolute value is never negative', solutions: [] };
   }
@@ -130,19 +131,23 @@ export async function solveAbsoluteValueEquation(equation, variable) {
     const b0 = exactOf(`coeff(${abs.g}, ${v}, 0)`);
     const degree = exactOf(`deg(${abs.g}, ${v})`);
     const lines = [];
-    if (degree === '1' && a && b0 && !hasVariable(a, v) && !hasVariable(b0, v)) {
+    // Algebrite's deg() calls ln(x) degree 1 in x: the coefficients must be
+    // numbers that give a number back (|ln(x)| = 1 crashed here).
+    const moved = degree === '1' && a && b0 ? exactOf(`(${value}) - (${b0})`) : null;
+    const x = moved ? exactOf(`((${value}) - (${b0}))/(${a})`) : null;
+    if (x && linearCoefficients(abs.g, v) && !hasVariable(a, v) && !hasVariable(b0, v)) {
       const aNum = Number(math.evaluate(a));
-      const moved = exactOf(`(${value}) - (${b0})`);
-      const x = exactOf(`((${value}) - (${b0}))/(${a})`);
-      lines.push(`${label}: ${gShown} = ${beautify(value)}`);
-      if (b0 !== '0') lines.push(`  ${b0.startsWith('-') ? 'Add' : 'Subtract'} ${beautify(b0.replace(/^-/, ''))} ${b0.startsWith('-') ? 'to' : 'from'} both sides: ${beautify(`${a === '1' ? '' : a === '-1' ? '-' : `${a}*`}${v}`)} = ${beautify(moved)}`);
-      if (aNum !== 1) lines.push(`  Divide both sides by ${beautify(a)}: ${v} = ${beautify(x)}`);
-      else if (b0 === '0') lines.push(`  So ${v} = ${beautify(x)}`);
+      // √2, not Algebrite's 2^(1/2), in the working and in the answer.
+      const show = (t) => prettyRadicals(beautify(t));
+      lines.push(`${label}: ${mark(`${gShown} = ${beautify(value)}`)}`);
+      if (b0 !== '0') lines.push(`  ${b0.startsWith('-') ? 'Add' : 'Subtract'} ${mark(show(b0.replace(/^-/, '')))} ${b0.startsWith('-') ? 'to' : 'from'} both sides: ${mark(`${beautify(`${a === '1' ? '' : a === '-1' ? '-' : `${a}*`}${v}`)} = ${show(moved)}`)}`);
+      if (aNum !== 1) lines.push(`  Divide both sides by ${mark(show(a))}: ${mark(`${v} = ${show(x)}`)}`);
+      else if (b0 === '0') lines.push(`  So ${mark(`${v} = ${show(x)}`)}`);
       return { lines, roots: [Number(math.evaluate(x))], exact: { [Number(math.evaluate(x))]: x } };
     }
     const viaRoots = await solveWithAlgebriteRoots(`${abs.g} = ${value}`, v);
     if (!viaRoots) return null;
-    lines.push(`${label}: ${gShown} = ${beautify(value)}`);
+    lines.push(`${label}: ${mark(`${gShown} = ${beautify(value)}`)}`);
     for (const st of viaRoots.steps) lines.push(`  ${st}`);
     if (!viaRoots.solutions.some(Number.isFinite)) lines.push('  This case gives no real solution, so it contributes nothing.');
     return { lines, roots: viaRoots.solutions, exact: {} };
@@ -151,8 +156,8 @@ export async function solveAbsoluteValueEquation(equation, variable) {
   const cases = c === 0
     ? [{ value: '0', label: 'Since |g| = 0 only when g = 0, solve' }]
     : [{ value: cRaw, label: 'Case 1 (the inside is positive)' }, { value: exactOf(`-(${cRaw})`) || `-(${cRaw})`, label: 'Case 2 (the inside is negative)' }];
-  if (c === 0) steps.push(`|${gShown}| = 0 only when the expression inside is 0.`);
-  else steps.push(`|${gShown}| = ${shownC} means the expression inside is either ${shownC} or −${shownC}, so there are two cases to solve.`);
+  if (c === 0) steps.push(`${mark(`|${gShown}| = 0`)} only when the expression inside is ${mark('0')}.`);
+  else steps.push(`${mark(`|${gShown}| = ${shownC}`)} means the expression inside is either ${mark(shownC)} or ${mark(`−${shownC}`)}, so there are two cases to solve.`);
 
   const solutions = [];
   const exactOfRoot = {};
@@ -166,7 +171,7 @@ export async function solveAbsoluteValueEquation(equation, variable) {
   const verified = solutions.filter((x) => satisfiesEquation(equation, v, x));
   if (verified.length !== solutions.length) return null; // never list an unverified candidate
   verified.sort((p, q) => p - q);
-  const shownRoots = verified.map((x) => `${v} = ${exactOfRoot[x] ? beautify(exactOfRoot[x]) : formatNumber(x)}`);
+  const shownRoots = verified.map((x) => `${v} = ${exactOfRoot[x] ? prettyRadicals(beautify(exactOfRoot[x])) : formatNumber(x)}`);
   steps.push(verified.length ? `Solution: ${shownRoots.join('  or  ')}` : 'No real solution.');
   return { steps, answer: verified.length ? shownRoots.join('  or  ') : 'No real solution', solutions: verified };
 }

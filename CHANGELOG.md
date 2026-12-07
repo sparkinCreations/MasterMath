@@ -7,6 +7,148 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.82.0] - 2026-12-07
+
+### Added
+- **"What's new"** in the footer and in Settings → About: a link to this
+  changelog on GitHub, in a new tab. A link and not a page: the changelog is
+  hundreds of kilobytes, and none of it is in the bundle
+  (`lib/projectLinks.js`).
+
+### Changed
+- The Privacy Policy's "Links to other websites" names the project's own
+  links too (GitHub, sparkincreations.com): ordinary links, nothing sent
+  unless clicked.
+
+## [1.81.0] - 2026-12-07
+
+### Added
+- **The unknown appears once: undo each operation in turn** — `(e^x)^3 = 8`,
+  `e^(x^2) = 5`, `sqrt(ln(x)) = 2`, `2^(x^2) = 16`, `3^(x^2 - 1) = 10`,
+  `1/abs(x - 1) = 3`, `(x - 2)^(-1) = 3`, `ln((e*x + 1)^3) = 3`. These fell
+  to the numeric scan: a decimal (`x ≈ 0.6931`), or an exact value with no
+  working ("values of x were tried until the two sides balanced"). They
+  have a hand method, and it is now the one shown: "Take the cube root of
+  both sides: eˣ = 2", "Take the natural logarithm of both sides:
+  x = ln(2)", with the exact answer and its decimal beside it
+  (`x = ln(2) (≈ 0.6931)`, `x = e⁴`, `x = ±√(1 + log₃(10))`,
+  `x = 1 − 1/e`). An even power and an absolute value give both signs; a
+  layer that cannot equal the other side ends the working with the reason
+  (`e^(x^2) = -1`: "a power of e is always positive"; `sqrt(ln(x)) = -2`:
+  "a square root is never negative"). Each operation is done in exact arithmetic and
+  compared with the same operation in decimals, and every root is
+  substituted into the original; anything that does not match falls back to
+  the methods that were there (`algebra/inverseOperations.js`). Trigonometric
+  layers are left to the trigonometry solver.
+- Tips and common mistakes for the method, with the student's own chain of
+  equations as the second insight (review notes in
+  `docs/future-work/insights-review/ALGEBRA.md`).
+
+### Changed
+- **Simplify shows its working.** `(2x^2 - 8)/(4x)`: "Divide each term of
+  the numerator by 4x: 2x²/(4x) − 8/(4x)", then "Reduce each fraction".
+  `3x^2 + 2x - x^2 + 5x - 4`: "Combine like terms, adding the coefficients
+  of each power of x: … = (3 − 1)x² + (2 + 5)x − 4 = 2x² + 7x − 4".
+  `2(x + 3) + 4x` and `(x + 2)(x - 3)` are multiplied out term by term, as
+  the expand command already did. Each was one line, "Simplify: …". A
+  fraction coefficient is written `5x/6`, not `5/6*x`.
+- **A change of brackets is not a simplification.** `1/(x^2)` and
+  `2*x*e^(x^2)` are "already in simplest form"; they were "Factor and cancel
+  the common factor(s)", and the second was shown as `2x * e^x^2`, which
+  reads as a different expression. `(2x + 3)/((x + 1)*(x^2 + 4))` was
+  "simplified" to `(2x + 3) / (x^2 + 4) / (x + 1)`. `1/(e^(x^2))` is
+  `e^(-x^2)`; it was `1 / e^x^2`.
+- **Powers of one base are divided by subtracting exponents.**
+  `e^(2x)/e^x`: "The base is the same on the top and the bottom, so subtract
+  the exponents (aᵐ/aⁿ = aᵐ⁻ⁿ): e^(2x)/e^x = e^(2x − x) = eˣ". It was
+  "Factor the numerator: e^(2x) = exp(2x)".
+- **A denominator in brackets is cleared.** `1/((x + 1)*(x - 1)) = 1` is
+  `x = -√2 or x = √2`, by multiplying through; it was `x ≈ ±1.4142` from the
+  numeric scan.
+- **A split root is one root.** `(-1 ± √21)/2`, where Algebrite's `√3·√7`
+  was shown; the same inside absolute-value cases.
+- **u = x^p with decimal coefficients.** `x^(2/3) - 0.3*x^(1/3) - 0.4 = 0`
+  is `x = -1/8 or x = 64/125`; it was `x ≈ -0.125 or x = 0.512`.
+- **Limits at ±∞ say why the limit passes inside.** `lim e^(1/x)` adds "An
+  exponential is continuous everywhere, so the limit passes into the
+  exponent: e^(1/x) → e⁰ = 1"; a constant power of a base with a positive
+  limit says the same of the power. `lim e^(2 - 1/x)` is proved, `= e²
+  (≈ 7.3891)`, where it was a numeric estimate.
+- "Take the reciprocal of both sides" no longer ends "then multiply by 1".
+
+### Fixed
+- **A false "No solution".** `ln(((10^20 + 1 - 10^20 + 1)*x + 1)^3) = 3` was
+  answered "No solution (every candidate makes a logarithm argument zero or
+  negative)". The constant is exactly 2, but 1 in floating point, where
+  every check by substitution is done, so the true root `(e − 1)/2` was
+  rejected. A constant that floating point gets wrong is now worked out
+  exactly first, and the step says so: "Work out the constant exactly first:
+  10²⁰ + 1 − 10²⁰ + 1 = 2." The answer is `x = (e - 1)/2 (≈ 0.8591), where
+  x > -1/2`.
+- **`abs(ln(x)) = 1` crashed** ("beyond what this solver can compute"): the
+  absolute-value cases assumed a linear inside. It is `x = 1/e or x = e`.
+- **`ln(x^2 + 1) = 2`** was answered `x = -i*(1 - e^2)^(1/2) (≈ 2.5277)`: one
+  root, in a complex-looking form. It is `x = -√(e² − 1) or x = √(e² − 1)`.
+- Formulas in the absolute-value case steps were left as plain text; they
+  are typeset.
+- An expression that is already in simplest form no longer gets a second
+  insight that works nothing: "Here: √(x) = sqrt(x)", "Here: 1/(x^2) =
+  1/x^2".
+
+## [1.80.0] - 2026-12-07
+
+### Added
+- **By parts with a table derivative** — `∫x·sec²(x) dx`, `x·csc²(x)`,
+  `x·sec(x)·tan(x)`, `x·csc(x)·cot(x)`, a linear factor and a linear angle
+  alike (`(2x + 1)·sec²(3x)`), and `x/cos²(x)` typed that way. They were
+  refused: Algebrite has no `sec`, so the general by-parts engine could not
+  integrate `dv`. Worked as a course does it: `u = x`, `dv = sec²(x) dx`,
+  `v = tan(x)`, then `∫tan(x) dx = −ln|cos(x)|` with the reason for it
+  (`integrals/tableParts.js`). `x²·sec²(x)` is still refused, as it should
+  be: it would need `∫x·tan(x) dx`, which is not elementary.
+- **`x⁵·√(1 − x²)`** and the like are solved (below); they were refused.
+
+### Changed
+- **Textbook working, second batch** — the four walkthroughs left over from
+  1.79.0:
+  - **The power rule shows its `n`.** `∫3x² dx` reads "Power rule with
+    n = 2 (∫xⁿ dx = xⁿ⁺¹/(n + 1)): ∫(3x²) dx = 3·x^(2 + 1)/(2 + 1) = x³";
+    it was "∫(3x²) dx = x³ (Power rule)". A root or a power in a denominator
+    is written as a power first (`√x = x^(1/2)`, `1/x³ = x^(−3)`), and
+    `1/x³` no longer goes to partial fractions. In a sum the general formula
+    is stated once. Derivatives show the exponent coming down:
+    `d/dx(3x⁴) = 3·4·x^(4 − 1) = 12x³`, `d/dx(√x) = (1/2)·x^(1/2 − 1)`.
+  - **An odd power of x times a power of a·x² + b** (`x³·√(x² + 1)`,
+    `x³/√(x² + 1)`, `x³·√(4 − x²)`, `x⁵·√(1 − x²)`, `x³·(x² + 1)⁵`) is
+    `u = a·x² + b`: one `x` goes with `dx`, and the even powers left over
+    are written in `u` (`x² = u − 1`), so every term is a power of `u`.
+    These went through `x = tan θ` and a triangle, and `x³·(x² + 1)⁵` was
+    multiplied out to degree 14 (`integrals/quadraticPower.js`). The answer
+    keeps the form the working reaches: `1/5·(x² + 1)^(5/2) −
+    1/3·(x² + 1)^(3/2)`. An even power of `x` (`x²·√(1 − x²)`) has no `x`
+    to give `du`, and keeps the trigonometric substitution.
+  - **Improper integrals** work their antiderivative the way definite
+    integrals do since 1.79.0: the method's steps indented under a heading
+    (by parts for `∫₀^∞ x·e^(−x) dx`, partial fractions for
+    `∫₂^∞ 1/(x² − 1) dx`), one line when it is a table antiderivative. When
+    the limit is taken on a simplified form of what the working reached, the
+    line says so. The limits and the values are computed exactly as before.
+
+### Fixed
+- **A logarithm of a negative number at a bound** — `∫ tan(x) dx` from 2.5
+  to 3 was shown as `ln(cos(5/2)) − ln(cos(3))`, two logarithms of negative
+  numbers (the value, −0.2117, was right). The antiderivative is `ln|cos x|`,
+  so a negative constant is now written with its sign changed:
+  `ln(−cos(5/2)) − ln(−cos(3))`.
+- **`ln(sec(0))` left in an answer** — `∫₀¹ sec³(x) dx` ended
+  "… − ln(sec(0)) + …"; `sec(0)` is 1 and the term is gone.
+- **"dx = du/-1"** — a power of `4 − x` or `2 − x` by `u = 4 − x` read
+  "du = -1 dx, so dx = du/-1" and "∫u^(−1/2)/-1 du"; it now reads
+  "du = −dx, so dx = −du" and "∫−u^(−1/2) du".
+- **`u = ln|x|` in a definite integral's working** — `∫₁² ln(x) dx` quoted
+  its integrand with bars it does not have; the indefinite integral already
+  wrote `u = ln(x)`.
+
 ## [1.79.0] - 2026-12-06
 
 ### Changed

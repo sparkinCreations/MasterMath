@@ -41,10 +41,10 @@ test('an equation that cannot be worked is refused, not typed back as solved', a
   assert.notEqual(r.status ?? 'solved', 'solved');
 });
 
-test('a negative root under a fractional power is found by the search', async () => {
+test('a negative root under a fractional power is found, exactly since 1.81.0 by u = x^(1/3)', async () => {
   const r = await solvePlain('x^(2/3) - 0.3*x^(1/3) - 0.4 = 0', 'algebra');
   assert.match(r.answer, /-0\.125|-1\/8/);
-  assert.match(r.answer, /0\.512/);
+  assert.match(r.answer, /0\.512|64\/125/);
 });
 
 test('a rounded root stays rounded when another candidate is rejected', async () => {

@@ -175,6 +175,16 @@ const numericSearch = (r, n) => oneOf(r, [
   () => ({ lhs: 'e^x', rhs: `x ${plus(n, int(r, 2, 6))}`, window: 12 }),
 ])();
 
+// The unknown once, under two or more operations: each undone in turn.
+const inverseOperations = (r, n) => oneOf(r, [
+  () => ({ lhs: `e^(x^2 ${plus(n, nonzero(r, -3, 3))})`, rhs: signed(n, int(r, -2, 9)), window: 6 }),
+  () => { const h = nonzero(r, -4, 4); return { lhs: `${nonzero(r, 1, 4)}/abs(x - (${h}))`, rhs: signed(n, nonzero(r, -2, 6)), holes: [h], corners: [h] }; },
+  () => ({ lhs: `ln(sqrt(x) ${plus(n, int(r, 1, 4))})`, rhs: signed(n, int(r, -1, 3)), window: 40 }),
+  () => ({ lhs: `2^(x^2)`, rhs: n.text(int(r, 1, 9)), window: 6 }),
+  () => ({ lhs: `(e^x ${plus(n, nonzero(r, -3, 3))})^3`, rhs: signed(n, nonzero(r, -8, 8)), window: 8 }),
+  () => ({ lhs: `sqrt(ln(x)) ${plus(n, nonzero(r, -2, 2))}`, rhs: signed(n, int(r, -1, 3)), window: 40 }),
+])();
+
 // Roots in a + b√n: an exact square root in the field, and a repeated root.
 const RADICANDS = [2, 3, 5];
 const surdSquare = (r) => {
@@ -213,6 +223,7 @@ export const METHODS = {
   'powerSubstitution.js': { perFamily: 4, families: awkward(powerSubstitution) },
   'twoRadicals.js': { perFamily: 4, families: awkward(twoRadicals) },
   'zeroProduct.js': { perFamily: 4, families: awkward(zeroProduct) },
+  'inverseOperations.js': { perFamily: 6, marker: /undo what is done to it/, families: awkward(inverseOperations) },
   'numeric.js': { perFamily: 4, marker: /found numerically|crosses zero/, families: awkward(numericSearch, { answered: 0.5 }) },
 };
 

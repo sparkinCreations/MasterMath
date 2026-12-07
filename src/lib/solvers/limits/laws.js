@@ -221,14 +221,41 @@ function limitOf(raw, v, alg) {
         const L = r > 0 ? INF(1) : { value: 0 };
         return { L, steps: [...a.steps, `${r > 0 ? 'A positive power of something that grows without bound grows without bound' : 'A negative power of something that grows without bound → 0'}: ${mark(`${f} → ${describe(L)}`)}.`] };
       }
-      if (!a.L.inf && a.L.value > 0) return { L: { value: a.L.value ** r }, steps: a.steps };
+      if (!a.L.inf && a.L.value > 0) {
+        const value = a.L.value ** r;
+        // The last line a textbook writes: the limit passes inside the power.
+        const at = rational(a.L.value);
+        const power = show(exp);
+        if (isConstant(base, v) || at === null || r === 1) return { L: { value }, steps: a.steps };
+        const exact = rational(value);
+        // An irrational value keeps its exact name, √2: with none, the limit
+        // was left to an estimate from samples.
+        const target = exact === null && r === 0.5 ? `√${/^\d+$/.test(at) ? at : `(${at})`}`
+          : `${/^\d+$/.test(at) ? at : `(${at})`}^${/^\d+$/.test(power) ? power : `(${power})`}`;
+        return {
+          L: { value, ...(exact === null ? { text: target } : {}) },
+          steps: [...a.steps, `A power is continuous where its base is positive, so the limit passes inside: ${mark(`${f} → ${target}${exact !== null && exact !== target ? ` = ${exact}` : ''}`)}.`],
+        };
+      }
       return null;
     }
     if (isConstant(base, v)) {
       const b = base.type === 'SymbolNode' && base.name === 'e' ? Math.E : constantValue(base);
       const a = limitOf(exp, v, alg);
       if (!a || b === null || b <= 0 || b === 1) return null;
-      if (!a.L.inf) return { L: { value: b ** a.L.value }, steps: a.steps };
+      if (!a.L.inf) {
+        const value = b ** a.L.value;
+        // e^(1/x) stopped at "1/x → 0": the limit passes into the exponent.
+        const at = rational(a.L.value);
+        if (isConstant(exp, v) || at === null) return { L: { value }, steps: a.steps };
+        const baseShown = show(base);
+        const target = `${/^(?:\d+|[a-z])$/.test(baseShown) ? baseShown : `(${baseShown})`}^${/^\d+$/.test(at) ? at : `(${at})`}`;
+        const exact = rational(value);
+        return {
+          L: { value, ...(exact === null ? { text: target } : {}) },
+          steps: [...a.steps, `An exponential is continuous everywhere, so the limit passes into the exponent: ${mark(`${f} → ${target}${exact !== null ? ` = ${exact}` : ''}`)}.`],
+        };
+      }
       const grows = (b > 1) === (a.L.inf > 0);
       const L = grows ? INF(1) : { value: 0 };
       return { L, steps: [...a.steps, `${grows ? 'An exponential whose exponent runs the growing way grows without bound' : 'An exponential whose exponent runs the shrinking way → 0'}: ${mark(`${f} → ${describe(L)}`)}.`] };

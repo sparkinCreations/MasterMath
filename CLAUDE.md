@@ -221,10 +221,19 @@ factor by factor (`algebra/zeroProduct.js`); exponentials in a common base
 or by logs (`algebra/exponentialBases.js`); u = x^p
 (`algebra/powerSubstitution.js`); two square roots (`algebra/twoRadicals.js`);
 roots in a + b√n in exact arithmetic, a nested root undone (`algebra/surdRoots.js`);
+the unknown appearing once, each operation undone in turn from the outside
+in, every value exact and compared with the same step in doubles
+(`algebra/inverseOperations.js`: (e^x)^3 = 8, sqrt(ln(x)) = 2, 3^(x^2 - 1)
+= 10; a layer that cannot equal the other side is a proved "no real
+solution"); a constant that doubles get wrong (10^20 + 1 − 10^20 + 1) worked
+out exactly first (`exactConstants`), since every check by substitution is
+in doubles;
 the numeric scan last, saying it is a numeric answer and naming the hand
 method for the shape (a gap found there is a method to add, not a scan to
 keep); Algebrite roots checked for completeness against the degree,
-anything above degree 12 to `polynomialRoots`; simplification; factoring;
+anything above degree 12 to `polynomialRoots`; simplification, with its
+working (each term of a numerator divided, like terms grouped by power; a
+change of brackets alone is "already in simplest form"); factoring;
 expand multiplied out term by term, the binomial theorem from a fourth power
 (`expandWorking` in `algebra/expressions.js`)),
 `polynomialRoots` (exact reader, `factorByRationalRoots`, Sturm counting,
@@ -284,7 +293,14 @@ whole, never "dx = du/…"; an integral in the new letter that needs by parts
 is worked under w; x times a root of a polynomial of degree ≥ 2 is u = that
 polynomial, tried before any trigonometric substitution) / a polynomial times a
 root of a linear inside, P(x)·(ax + b)^r, by u = ax + b with x written in u
-(`integratePolynomialTimesLinearPower`) / `byPartsSolver` /
+(`integratePolynomialTimesLinearPower`) / an odd polynomial times a power of
+a·x² + b (x³·√(x² + 1)) by u = a·x² + b with x² written in u
+(`integrals/quadraticPower.js`) / c·xⁿ by the power rule with its n shown,
+read by `monomialPower`, which checks the shape on the parse tree before it
+asks Algebrite: simplify() on every term ground for 85 s on a rational
+function / `byPartsSolver` (a linear factor times sec², csc², sec·tan or
+csc·cot is by parts with a table dv, `integrals/tableParts.js`: Algebrite
+has no sec) /
 `trigSubstitutionSolver` (√(a² − b²x²); x^m·(x² ± a²)^(k/2) and
 x^m·(a² − x²)^(k/2) by x = a·tan θ / a·sec θ / a·sin θ, worked in θ and
 turned back with the triangle) / `trigPowerSolver` (sin^m·cos^n
@@ -302,7 +318,10 @@ coefficients at the root) /
 form substitutions u = eˣ and x = u² / a power of a linear inside,
 c·(ax + b)^r, by u = ax + b in its own form (`integrals/linearPower.js`) /
 definite (the antiderivative's own working shown, each bound substituted,
-then the subtraction; the value never depends on the form shown) / improper;
+then the subtraction; the value never depends on the form shown; a negative
+constant inside a logarithm is written with its sign changed,
+`tidyConstantLogs`) / improper (the same working shown, `antiderivativeLines`;
+the limit is taken on the simplified form, as before);
 a definite integral with no antiderivative found is estimated numerically and
 said to be: two step sizes must agree, an infinite range must settle), `requestSolver` (one thing asked in words, read by
 `readRequestPhrases` in `api/requests.js` and dispatched by `solveRequest`: the
@@ -439,7 +458,9 @@ the worker load.
   links are plain links (new tab, `rel="noopener noreferrer"`) to the sites in
   `learnMore.js` and `guidance.js`; the app sends them nothing of the user's,
   but a click is an ordinary visit (they see the IP and browser), and the
-  Privacy Policy says so.
+  Privacy Policy says so. The same holds for the project's own links
+  (`lib/projectLinks.js`: "What's new" in the footer and Settings opens
+  `CHANGELOG.md` on GitHub; the changelog is never bundled).
 - `npm audit --omit=dev` runs in CI and must stay clean.
 - `/assets/*` is served `max-age=31536000, immutable` (hashed names); nothing
   else gets a Cache-Control rule, so `sw.js` and the shell always revalidate

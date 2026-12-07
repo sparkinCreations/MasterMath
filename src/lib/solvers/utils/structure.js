@@ -2,7 +2,7 @@
 // coefficients, the period, "defined everywhere", where a trig function is
 // undefined, a side that is never 0.
 
-import { math } from './engines.js';
+import { math, runAlgebrite } from './engines.js';
 import { piForm, beautify } from './text.js';
 import { realOddRoots } from './numeric.js';
 
@@ -328,4 +328,46 @@ export function neverZeroSide(left, right, variable) {
   };
   if (!never(node) || !node.filter((c) => c.type === 'SymbolNode' && c.name === variable).length) return null;
   return { side, why: [...reasons].join('; ') || 'it is a nonzero constant' };
+}
+
+// c and n with term ≡ c·v^n — n a rational number other than 0, c free of v
+// — or null. x·f′/f is the constant n exactly when f = c·xⁿ (the solutions
+// of f′/f = n/x), so the engine's own derivative decides, and c is then
+// f/xⁿ. Read for the power rule's working: 3x², √x (n = 1/2), 2/(3x³)
+// (n = −3, c = 2/3), (2x)³ (c = 8). Arithmetic and roots only: a function
+// of the variable is never a power of it.
+//
+// The shape is read off the parse tree before the engine is asked: only
+// products, quotients, constant powers and square roots may hold the
+// variable, never a sum. Without that, simplify() was handed every term of
+// every integral, and ground for 85 s on (x + 1)/((x − 1)²(x² + 1)).
+function monomialShape(node, v) {
+  const holds = (n) => n.filter((x) => x.type === 'SymbolNode' && x.name === v).length > 0;
+  if (!holds(node)) return true;
+  if (node.type === 'ParenthesisNode') return monomialShape(node.content, v);
+  if (node.type === 'SymbolNode') return true;
+  if (node.type === 'OperatorNode') {
+    if (node.fn === 'unaryMinus' || node.fn === 'unaryPlus') return monomialShape(node.args[0], v);
+    if (node.op === '*' || node.op === '/') return node.args.every((a) => monomialShape(a, v));
+    if (node.op === '^') return !holds(node.args[1]) && monomialShape(node.args[0], v);
+    return false;
+  }
+  if (node.type === 'FunctionNode') return node.fn.name === 'sqrt' && node.args.length === 1 && monomialShape(node.args[0], v);
+  return false;
+}
+
+export function monomialPower(Algebrite, term, v) {
+  const text = String(term).trim();
+  const mentions = (s) => new RegExp(`(?<![a-z])${v}(?![a-z])`, 'i').test(s);
+  if (!Algebrite || !mentions(text) || /[a-z]{2,}|[|√∫]/i.test(text.replace(/sqrt/gi, ''))) return null;
+  try {
+    if (!monomialShape(math.parse(text), v)) return null;
+  } catch {
+    return null;
+  }
+  const n = runAlgebrite(Algebrite, `simplify(${v}*d(${text},${v})/(${text}))`);
+  if (!n || n === '0' || !/^-?\d+(?:\/\d+)?$/.test(n)) return null;
+  const c = runAlgebrite(Algebrite, `simplify((${text})/${v}^(${n}))`);
+  if (!c || c === '0' || mentions(c)) return null;
+  return { c, n };
 }

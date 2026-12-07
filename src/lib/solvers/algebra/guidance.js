@@ -1,7 +1,7 @@
 // Tips and mistakes for the algebra solver, chosen by the method the steps
 // used (equations, simplify, cancel, radicals).
 
-import { stripMathMarkers, mark, beautify } from '../solverUtils.js';
+import { stripMathMarkers, mark, beautify, absBars } from '../solverUtils.js';
 import { markConditions } from './numeric.js';
 
 const TIPS = [
@@ -59,6 +59,23 @@ function methodGuidance(steps, expression) {
   const variableInDenominator = /\/\s*\(?[0-9.]*[a-z]/i.test(expression);
   // The methods added in 1.75.0 and 1.76.0, read off their own first step
   // (they had inherited the linear list).
+  // The unknown once, each operation undone in turn (December 2026).
+  if (/The variable appears once, so undo what is done to it/.test(text)) {
+    return {
+      method: 'inverse operations',
+      tips: [
+        `When the variable appears once, the equation is a chain of operations done to ${mark('x')}: undo them in reverse order, the last one done first, and do the same to both sides each time.`,
+        `Each operation has its inverse: a power and its root, ${mark('e^u')} and ${mark('ln(u)')}; a reciprocal undoes itself. Undoing an even power or an absolute value gives two values, one positive and one negative.`,
+        `Before undoing a layer, ask whether it can equal the other side: a square root, an absolute value and an even power are never negative, and ${mark('e^u')} is always positive. When it cannot, that branch has no solution.`,
+        `Keep each value exact until the end (${mark('ln(2)')}, ${mark('√5')}, ${mark('e^4')}) and round only the final answer.`,
+      ],
+      common_mistakes: [
+        `Undoing the operations in the wrong order: in ${mark('(e^x)^3 = 8')} the cube is undone first, then the exponential.`,
+        `Keeping only the positive root: ${mark('x^2 = ln(5)')} gives ${mark('x = √(ln(5))')} and ${mark('x = −√(ln(5))')}.`,
+        `Taking the logarithm of a negative number or of ${mark('0')}: ${mark('e^u = −3')} has no real solution.`,
+      ],
+    };
+  }
   if (/Each absolute value changes form where its inside is 0/.test(text)) {
     return {
       method: 'absolute value pieces',
@@ -590,6 +607,14 @@ function workedEquation(method, text, expression, answer) {
       return Number(eval_(diff)) === 0
         ? `Here the ${mark('x')} terms cancel and the two sides always differ by ${mark('0')}: every ${mark('x')} is a solution.`
         : `Here the ${mark('x')} terms cancel and the two sides always differ by ${mark(diff)}, never ${mark('0')}: no ${mark('x')} is a solution.`;
+    }
+    case 'inverse operations': {
+      // The chain of equations, one per operation undone: each line's own.
+      const chain = [...text.matchAll(/^(?!Solution|Check|Restriction)[^:\n]+: ([^:\n]* = [^:\n]*?)\.?$/gm)].map((m) => m[1].trim()).filter((line) => !/has no solution/.test(line));
+      if (!chain.length) return null;
+      const start = expression.split('=').map((side) => absBars(beautify(side.trim())).replace(/\bsqrt\(/g, '√(')).join(' = ');
+      const each = (line) => line.split(/\s+or\s+/).map((part) => mark(part)).join(' or ');
+      return `Here: ${[mark(start), ...chain.map(each)].join(', then ')}${/^No\b/.test(shown) ? ', which has no solution' : ''}.`;
     }
     case 'factoring': {
       const f = pick(/So (.+? = .+?)\. Check by/);

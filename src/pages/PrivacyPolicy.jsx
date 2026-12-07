@@ -13,7 +13,7 @@ export default function PrivacyPolicy() {
           Privacy Policy
         </h1>
         <p className="text-gray-600 dark:text-gray-400 text-lg">
-          Last Updated: October 29, 2026
+          Last Updated: December 7, 2026
         </p>
       </div>
 
@@ -239,7 +239,9 @@ export default function PrivacyPolicy() {
               explicitly submit the feedback form.</li>
             <li><strong>Links to other websites:</strong> A solution's "Learn more" section links to
               lessons on Khan Academy, Paul's Online Math Notes, OpenStax, 3Blue1Brown and
-              Wolfram|Alpha, and some insights link to their published source. These are ordinary
+              Wolfram|Alpha, and some insights link to their published source. "What's new" and
+              the GitHub links open this project's pages on GitHub, and the footer links to
+              sparkincreations.com. These are ordinary
               links: MasterMath never sends your problems, solutions or history to those websites,
               and nothing reaches them unless you click a link. A click opens the website in a new
               tab without telling it which page you came from (no referrer); like any visit to a

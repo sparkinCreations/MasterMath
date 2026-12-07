@@ -126,7 +126,11 @@ export function satisfiesEquation(equation, variable, x) {
 // textbook form; the value is untouched.
 export function prettyRadicals(display) {
   let s = String(display);
+  // Algebrite splits a root over its prime factors, 21^(1/2) as
+  // 3^(1/2)*7^(1/2): one root again, √21 (it was shown as √3√7).
+  s = s.replace(/\d+\^\(1\/2\)(?:\s*[*·]?\s*\d+\^\(1\/2\))+/g, (run) => `${run.match(/\d+(?=\^\(1\/2\))/g).reduce((p, n) => p * Number(n), 1)}^(1/2)`);
   s = s.replace(/(\d+)\^\(1\/2\)/g, '√$1');
+  s = s.replace(/√\d+(?:\s*[*·]?\s*√\d+)+/g, (run) => `√${run.match(/\d+/g).reduce((p, n) => p * Number(n), 1)}`);
   s = s.replace(/\b1\/(\d+)\*√(\d+)/g, '√$2/$1');
   s = s.replace(/\b(\d+)\/(\d+)\*√(\d+)/g, '$1√$3/$2');
   s = s.replace(/\b(\d+)\*√(\d+)/g, '$1√$2');

@@ -27,6 +27,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import pkg from "../../package.json";
+import { CHANGELOG_URL } from "@/lib/projectLinks";
 
 const TOPIC_LABELS = {
   derivatives: "Derivatives",
@@ -291,6 +292,9 @@ export default function Settings() {
             <Link to={createPageUrl("Feedback")} className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 underline decoration-indigo-300 dark:decoration-gray-600 hover:decoration-indigo-600 dark:hover:decoration-indigo-400">
               Feedback & Support
             </Link>
+            <a href={CHANGELOG_URL} target="_blank" rel="noopener noreferrer" className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 underline decoration-indigo-300 dark:decoration-gray-600 hover:decoration-indigo-600 dark:hover:decoration-indigo-400">
+              What&apos;s new<span className="sr-only"> (opens in a new tab)</span>
+            </a>
           </div>
         </CardContent>
       </Card>

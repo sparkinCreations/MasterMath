@@ -94,7 +94,10 @@ test('factorable monic quadratics are factored; a double root says so', async ()
 test('simplify expands a polynomial and shows the multiplying out, then the combining', async () => {
   const r = await solveProblem('2(x + 3) + 4x', 'algebra');
   assert.equal(r.answer, '6x + 6');
-  assert.deepEqual(r.steps, ['Multiply out the parentheses: 2x + 6 + 4x', 'Combine like terms: 6x + 6']);
+  assert.deepEqual(r.steps.map((s) => s.replace(/[⟦⟧]/g, '')), [
+    'Distribute — the single term multiplies every term in the bracket: 2(x + 3) = 2·x + 2·3 = 2x + 6.',
+    'Put the pieces together and collect like terms: (2x + 6) + 4x = 6x + 6.',
+  ]);
   assert.equal((await solveProblem('x^2 + 2x + x^2', 'algebra')).answer, '2x^2 + 2x');
   // A rational expression still cancels, written the textbook way.
   assert.equal((await solveProblem('(2x^2 - 8)/(4x)', 'algebra')).answer, 'x/2 - 2/x');

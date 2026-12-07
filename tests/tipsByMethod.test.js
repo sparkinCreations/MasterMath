@@ -31,6 +31,7 @@ const METHODS = {
     ['rational root theorem', 'x^3 - 6x^2 + 11x - 6 = 0'], ['simplify', '3(x-2)+4'], ['cancel', '(x^2-1)/(x-1)'],
     ['absolute value pieces', 'abs(x) + abs(x-2) = 4'], ['equal absolute values', 'abs(x-1) = abs(2x+3)'],
     ['zero product', 'x*(x-1)*ln(x) = 0'], ['common base', '4^x = 8^(x-1)'], ['logs of two powers', '2^(x+1) = 3^x'],
+    ['inverse operations', '(e^x)^3 = 8'],
   ],
   derivatives: [
     ['power', 'x^3'], ['chain', 'sin(3x^2)'], ['product', 'x^2*sin(x)'], ['quotient', '(x+1)/(x-1)'],

@@ -36,6 +36,46 @@ export function constantRaw(v) {
   const r = exactValueToRaw(v);
   return /^-?\d+(?:\/\d+)?$/.test(r) ? r : null;
 }
+// A constant an antiderivative leaves at a bound, tidied (December 2026).
+// log(…) in an antiderivative stands for ln|…|, so a negative constant
+// inside one is written with its sign changed: ∫ tan(x) dx from 2.5 to 3 was
+// "ln(cos(5/2)) − ln(cos(3))", two logarithms of negative numbers. And
+// Algebrite has no sec, so sec(0) stayed as it was: "… − ln(sec(0))".
+// The value is unchanged: the result is kept only when it is the same real
+// number, else the input comes back as it was.
+export function tidyConstantLogs(Algebrite, raw) {
+  const text = String(raw);
+  if (!/(?<![a-z])log\(|(?<![a-z])sec\(0\)/.test(text)) return text;
+  const real = (t) => {
+    try {
+      const y = math.evaluate(String(t).replace(/π/g, 'pi'));
+      return typeof y === 'number' && Number.isFinite(y) ? y : null;
+    } catch { return null; }
+  };
+  let changed = false;
+  const flipped = text
+    .replace(/(?<![a-z])sec\(0\)/g, () => { changed = true; return '1'; })
+    .replace(/(?<![a-z])log\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))+)\)/g, (whole, arg) => {
+      const value = real(arg);
+      if (value === null || value >= 0) return whole;
+      try {
+        const positive = String(Algebrite.run(`simplify(-(${arg}))`)).trim();
+        if (isAlgebriteFailure(positive) || !(real(positive) > 0)) return whole;
+        changed = true;
+        return `log(${positive})`;
+      } catch { return whole; }
+    });
+  if (!changed) return text;
+  const want = real(flipped);
+  if (want === null) return text;
+  try {
+    const simplified = String(Algebrite.run(`simplify(${flipped})`)).trim();
+    const got = isAlgebriteFailure(simplified) ? null : real(simplified);
+    if (got !== null && Math.abs(got - want) <= 1e-9 * (1 + Math.abs(want))) return simplified;
+  } catch { /* keep the unsimplified form */ }
+  return flipped;
+}
+
 // Algebrite's exact F(bound), unformatted, or null.
 export function rawSubst(Algebrite, F, variable, at) {
   try {
@@ -94,7 +134,7 @@ export function evalAntiderivAt(Algebrite, F, variable, at) {
     }
     const out = String(Algebrite.run(`simplify(real(subst(${at}, ${variable}, ${F})))`)).trim();
     if (isAlgebriteFailure(out)) return null;
-    return formatExactValue(out);
+    return formatExactValue(tidyConstantLogs(Algebrite, out));
   } catch {
     return null;
   }

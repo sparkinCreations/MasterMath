@@ -50,6 +50,7 @@ export {
   definedEverywhere,
   trigUndefinedPoints,
   neverZeroSide,
+  monomialPower,
 } from './utils/structure.js';
 export { constantLetters, constantRequirements, entireInX, conditionsReason, mixedLogArguments, keepLogArguments, atPointKeepingLogs, conditionAtPoint, otherBranchScopes } from './utils/conditions.js';
 
