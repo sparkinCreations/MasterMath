@@ -10,10 +10,11 @@ import {
   rewriteReciprocalTrig,
   isAlgebriteFailure,
   lnify,
+  stripOuterParens,
   mark,
 } from '../solverUtils.js';
 import { parseMathExpression } from '../../mathParser.js';
-import { antiderivativeViaTerms } from './terms.js';
+import { workedAntiderivative } from './terms.js';
 import { definiteWithConstants } from './definiteConstants.js';
 import {
   refuseDefinite,
@@ -134,7 +135,8 @@ export async function solveDefiniteIntegral(parsed) {
   }
 
   const { integrand, variable: v, lowerRaw, upperRaw, lowerLabel, upperLabel } = parsed;
-  const intgDisp = beautify(integrand);
+  // Brackets around the whole integrand group it and are not shown doubled.
+  const intgDisp = beautify(stripOuterParens(integrand));
   const notation = `∫_${lowerLabel}^${upperLabel} (${intgDisp}) d${v}`;
 
   try {
@@ -204,9 +206,11 @@ export async function solveDefiniteIntegral(parsed) {
     // Still cross-checked against Simpson below, and still refused if the two
     // disagree.
     let ftcF = null;
+    let worked = null;
     let decimalOnly = false;
     if (badExact || !Number.isFinite(exactValue)) {
-      ftcF = await antiderivativeViaTerms(integrand, v, Algebrite);
+      worked = await workedAntiderivative(stripOuterParens(integrand), v, Algebrite);
+      ftcF = worked ? worked.simple : null;
       if (ftcF) {
         const Fb = evalAntiderivNumeric(ftcF, v, b);
         const Fa = evalAntiderivNumeric(ftcF, v, a);
@@ -268,8 +272,22 @@ export async function solveDefiniteIntegral(parsed) {
       );
     }
 
-    // Antiderivative for the worked FTC steps.
+    // Antiderivative for the worked FTC steps: found term by term, so the
+    // steps can show how (by parts, a substitution, partial fractions) —
+    // "First find the antiderivative: F(x) = −eˣ + x·eˣ" was the hard half of
+    // ∫₀¹ x·eˣ dx in one line (December 2026). It must reproduce the value
+    // already confirmed above; otherwise Algebrite's own F, as before.
     let F = ftcF;
+    let working = null;
+    if (!worked) worked = await workedAntiderivative(stripOuterParens(integrand), v, Algebrite);
+    // A form too long to read at a glance is not working worth showing.
+    if (worked && worked.F && worked.F.length <= 160) {
+      const viaWorked = evalAntiderivNumeric(worked.F, v, b) - evalAntiderivNumeric(worked.F, v, a);
+      if (Number.isFinite(viaWorked) && Math.abs(viaWorked - exactValue) <= 1e-7 * (1 + Math.abs(exactValue))) {
+        F = worked.F;
+        working = worked;
+      }
+    }
     if (!F) {
       try {
         F = Algebrite.integral(forAlgebrite, v).toString();
@@ -288,13 +306,30 @@ export async function solveDefiniteIntegral(parsed) {
 
     const steps = [`Evaluate the definite integral ${mark(notation)}.`];
     if (hasAntideriv) {
-      steps.push(`First find the antiderivative: ${mark(`F(${v}) = ${lnify(F)}`)}.`);
+      const shownF = lnify(F);
+      // A bound typed in brackets is named without them: F(π/2), not F((π/2)).
+      const [upperName, lowerName] = [stripOuterParens(upperLabel), stripOuterParens(lowerLabel)];
+      if (working && working.steps.length === 1 && working.direct) {
+        steps.push(`First find the antiderivative: ${working.steps[0]} So ${mark(`F(${v}) = ${shownF}`)}.`);
+      } else if (working && working.steps.length) {
+        steps.push(`First find the antiderivative of ${mark(intgDisp)}; the bounds come back in at the end.`);
+        steps.push(...working.steps.map((t) => `  ${t}`));
+        steps.push(`So ${mark(`F(${v}) = ${shownF}`)} (no ${mark('+C')}: it would cancel in the subtraction).`);
+      } else {
+        steps.push(`First find the antiderivative: ${mark(`F(${v}) = ${shownF}`)}.`);
+      }
       steps.push(`Apply the Fundamental Theorem of Calculus: ${mark(`∫_a^b f d${v} = F(b) − F(a)`)}.`);
       const Fb = evalAntiderivAt(Algebrite, F, v, upperRaw);
       const Fa = evalAntiderivAt(Algebrite, F, v, lowerRaw);
       if (Fb !== null && Fa !== null) {
-        steps.push(`Evaluate at the bounds: ${mark(`F(${upperLabel}) = ${Fb}`)} and ${mark(`F(${lowerLabel}) = ${Fa}`)}.`);
-        steps.push(`Subtract: ${mark(`F(${upperLabel}) − F(${lowerLabel}) ${eqOrApprox(valueText)}`)}.`);
+        // Each bound put into F as written, then its value: F(1) = 1*e^1 − e^1 = 0.
+        const at = (label, value) => {
+          const put = shownF.length <= 60 ? substituteShown(shownF, v, label) : null;
+          return put && put.replace(/\s+/g, '') !== String(value).replace(/\s+/g, '') ? `F(${label}) = ${put} = ${value}` : `F(${label}) = ${value}`;
+        };
+        steps.push(`Evaluate at the bounds: ${mark(at(upperName, Fb))} and ${mark(at(lowerName, Fa))}.`);
+        const difference = Fb.length + Fa.length <= 50 ? ` = ${Fb} − ${/^[-−]|\s[+\-−]\s/.test(Fa) ? `(${Fa})` : Fa}` : '';
+        steps.push(`Subtract: ${mark(`F(${upperName}) − F(${lowerName})${difference} ${eqOrApprox(valueText)}`)}.`);
       } else {
         steps.push(`Evaluate ${mark('F')} at the two bounds and subtract to get ${mark(valueText)}.`);
       }
@@ -330,6 +365,20 @@ export async function solveDefiniteIntegral(parsed) {
     console.error('Definite integral solver error:', error);
     return refuseDefinite('This definite integral could not be computed.', notation);
   }
+}
+
+// F as written with a bound in place of the variable: x*e^x − e^x at 1 is
+// 1*e^1 − e^1. The bound is bracketed wherever bare text would read as
+// something else (2x at 1 is 2(1), x^2 at −1 is (−1)^2).
+function substituteShown(shownF, v, label) {
+  const simple = /^(?:\d+|e|π)$/.test(label);
+  return shownF.replace(new RegExp(`(?<![a-zA-Z])${v}(?![a-zA-Z])`, 'g'), (match, offset, text) => {
+    const prev = text[offset - 1] || '';
+    const next = text[offset + match.length] || '';
+    if ((prev === '(' && next === ')') || (prev === '|' && next === '|')) return label;
+    if (simple && !/[\w)π√]/.test(prev) && !/[\w(π]/.test(next)) return label;
+    return `(${label})`;
+  });
 }
 
 // Two Simpson estimates at different step sizes; the value is reported only

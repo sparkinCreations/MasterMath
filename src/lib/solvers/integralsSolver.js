@@ -43,7 +43,6 @@ import { parseError, unsupported } from '../solutionEnvelope.js';
 import { stripMathMarkers } from '../mathMarkers.js';
 import { nonElementaryNote, indefiniteMethod, indefiniteGuidance } from './integrals/guidance.js';
 import {
-  simplifyRun,
   polishLogArguments,
   safeRunLocal,
   bindOtherLetters,
@@ -53,7 +52,7 @@ import {
   dropBarsOnIntegrandLogs,
 } from './integrals/display.js';
 import { buildPerTermSteps, generateIntegralSteps } from './integrals/rules.js';
-import { integrateTerm } from './integrals/terms.js';
+import { integrateTerm, joinTermAntiderivatives } from './integrals/terms.js';
 import { parseDefiniteIntegral, solveDefiniteIntegral } from './integrals/definite.js';
 
 // The integral solver receives the RAW problem text (see api.js), because a
@@ -65,9 +64,10 @@ function workedIntegral(method, text, answer) {
   const pick = (re) => (text.match(re) || [])[1]?.trim();
   const parts = [];
   if (method === 'substitution') {
-    const u = pick(/Let u = (.+?)\. Then du = /);
-    const du = pick(/\. Then (du = .+? d[a-z])\b/);
-    if (u && du) parts.push(mark(`u = ${u}`), mark(du));
+    // The letter is w when the substitution is followed by parts.
+    const u = pick(/Let ([uw] = .+?)(?: \([uw] rather than [^)]*\))?\. Then d[uw] = /);
+    const du = pick(/\. Then (d[uw] = .+? d[a-z])\b/);
+    if (u && du) parts.push(mark(u), mark(du));
   } else if (method.startsWith('by parts')) {
     const u = pick(/Choose the parts: u = (.+?), dv = /);
     const dv = pick(/Choose the parts: u = .+?, (dv = .+? d[a-z])\b/);
@@ -210,21 +210,8 @@ async function solveIndefiniteIntegral(expression, variableOverride) {
     let integral;
     let steps;
     if (perTerm.length === terms.length && perTerm.length > 0) {
-      // A partial-fraction result is already in its teaching form; Algebrite's
-      // simplify would refactor it (1/3·(…)) and hide the pieces.
-      // Likewise a trig-substitution result: simplify would turn its √ back
-      // into (…)^(1/2).
-      // A polynomial integrand keeps its expanded antiderivative (x^2 + x):
-      // simplify factored ∫(2x + 1) dx into x·(x + 1), which nobody wants.
-      const polynomial = perTerm.every((r) => r.method === 'direct' && /^(?:Power rule|Constant rule)$/.test(r.label || ''));
-      // A by-parts result with a logarithm is already expanded (x·ln(x) − x);
-      // simplify factored it back into x·(−1 + ln(x)).
-      const byPartsLog = perTerm.some((r) => r.method === 'byparts' && /(?<![a-z])log\(/.test(r.antideriv));
-      // A power of a linear inside is in its own form, (2x + 1)^6/12;
-      // simplify expanded it into seven terms (1.68.8).
-      integral = perTerm.some((r) => ['partial fractions', 'trig substitution', 'trig power', 'reduction', 'form substitution'].includes(r.method) || r.keepForm) || polynomial || byPartsLog
-        ? perTerm.map((r) => r.antideriv.trim()).join(' + ').replace(/\+\s*-\s*/g, '- ')
-        : (simplifyRun(Algebrite, perTerm.map((r) => `(${r.antideriv})`).join(' + ')) || perTerm.map((r) => r.antideriv).join(' + '));
+      const { integral: joined, polynomial } = joinTermAntiderivatives(perTerm, Algebrite);
+      integral = joined;
       // Like terms from separate pieces are combined: ∫(2 + 3) dx was
       // "2x + 3x + C", ∫(x + 2x) dx "1/2x^2 + x^2 + C" (October 2026
       // review). Algebrite's plain evaluation collects them without the

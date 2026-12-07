@@ -117,7 +117,7 @@ function methodGuidance(steps, expression) {
       ],
     };
   }
-  if (/Write both sides as powers of/.test(text)) {
+  if (/Write both sides as powers of|Write \S+ as a power of/.test(text)) {
     return {
       method: 'common base',
       tips: [
@@ -629,7 +629,7 @@ function workedEquation(method, text, expression, answer) {
       return down ? `Here: ${mark(down)}, so ${result}.` : null;
     }
     case 'common base': {
-      const ex = pick(/have equal exponents: (.+?), so/);
+      const ex = pick(/have equal exponents: (.+?)(?:, so|$)/m);
       return ex ? `Here: ${mark(ex)}, so ${result}.` : null;
     }
     case 'equal absolute values':

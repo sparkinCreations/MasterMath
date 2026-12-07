@@ -7,6 +7,177 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.79.0] - 2026-12-06
+
+### Changed
+- **Textbook working, step by step** — several walkthroughs
+  named the method and gave the result without the lines a textbook writes
+  in between. They now show them:
+  - **u-substitution** pulls the whole `du` factor out before replacing it
+    (`x·cos(x²) dx = (½cos(x²))·(2x dx)`, then `2x dx → du`), brackets a
+    differential that is a sum (`du = (2x + 1) dx`), and when the integral
+    in the new letter needs integration by parts (`x³·e^(−x²)`,
+    `x·ln(x² + 1)`) it works that integral too, under the letter `w` so
+    that `u` and `dv` stay free for the parts.
+  - **x times a root of a quadratic** (`x·√(x² + 1)`, `x·√(4 − x²)`,
+    `x/√(x² + 9)`, `x/(x² + 1)^(3/2)`) is `u =` the polynomial under the
+    root, as every course does it, and the answer keeps that form
+    (`(4 − x²)^(3/2)`). These went through `x = tan θ` and a triangle.
+    With no `x` outside (`√(1 − x²)`, `x²/√(1 − x²)`) the trigonometric
+    substitution stays.
+  - **Definite integrals** work the antiderivative (indented under its own
+    heading, with the method's steps) instead of quoting it, then show each
+    bound substituted — `F(1) = e^1·(1 − 1) = 0` and `F(0) = e^0·(0 − 1) =
+    −1` — and the subtraction `0 − (−1) = 1`. The value is computed exactly
+    as before; only the working shown changed.
+  - **Trig derivatives** come out in the table forms (`sec(x)·tan(x)`,
+    `sec²(x)`, `−csc(x)·cot(x)`), in the product- and chain-rule lines too,
+    never mixing `sec` with `1/cos` in one answer.
+  - **Exponential equations** whose other side is a power of the base
+    compare exponents (`2^x = 8 = 2³`, so `x = 3`; `9^(x + 1) = 27` as
+    `3^(2x + 2) = 3³`) instead of taking logarithms, with the common-base
+    tips. Logarithms are kept for when it is not (`5^x = 7`).
+  - **Limits at ±∞ of a rational function** show the fraction after every
+    term is divided by the highest power — `(3x² + 1)/(2x² − 5) =
+    (3 + 1/x²)/(2 − 5/x²)` — and name the terms that go to 0. A higher
+    degree on top reads "behaves like −x", not `(1/1)·x`.
+  - **Partial fractions** with rational roots set up `A/(x + 1) + B/(x − 1)`,
+    multiply through, and substitute each root to find one constant at a
+    time, before the decomposition line.
+  - **Expand** multiplies out term by term (`x·x + x·(−3) + 2·x + 2·(−3)`),
+    collects like terms, writes a power as a repeated product, applies a
+    leading minus sign last, adds the pieces of a sum, and uses the binomial
+    theorem with its row of Pascal's triangle for a fourth to eighth power.
+
+### Fixed
+- **The square root of a function lost its root** — `d/dx √(sin x)` was
+  shown as `cos(x)/(2sin√(x)), x > 0`: the root on the argument, and a
+  domain that is not the function's. `sin(x)^(1/2)` typed as a power read
+  "Let u = x)^(1/2". Now `cos(x)/(2√(sin(x)))` either way, with the chain
+  rule on `u = sin(x)`.
+- **Partial fractions dropped the leading coefficient** — `2x² − 2` was
+  shown equal to `(x + 1)(x − 1)`; it is `2(x + 1)(x − 1)`. A constant of 0
+  was printed as a fraction (`0·1/(x + 1)`) and is now left out with the
+  reason (the factor cancels); a denominator typed in factors is no longer
+  "factored" into itself; surd roots are written `√2`, not `2^(1/2)`.
+- **Definite integral notation doubled the brackets** of a bracketed
+  integrand (`∫_0^2 ((3x^2 + 2x)) dx`), and read it as a single table term.
+- **A polynomial times a decaying exponential is proved to go to 0** at
+  infinity (`(x² + 1)·e^(−x²)`, `x⁵·e^(−x³)`): the exponent's leading term
+  decides, exponents added exactly. Since 1.76.4 a limit at infinity is
+  claimed only when proved, and the growth rates read a linear exponent
+  only, so `∫₀^∞ x³·e^(−x²) dx` — the pasted-call example of 1.78.0 — was
+  refused once the two met.
+
+## [1.78.1] - 2026-12-06
+
+### Fixed
+- Dependency security updates for advisories published since mid-November,
+  which failed CI's `npm audit --omit=dev` gate: dompurify 3.4.17 → 3.5.1
+  (SAFE_FOR_TEMPLATES bypasses) and react-router 7.18.3 → 7.18.7 (SSR DoS,
+  prototype pollution, meta-refresh XSS). Lockfile only — both stay inside
+  the ranges package.json already declares.
+
+## [1.78.0] - 2026-12-06
+
+### Added
+- **Calculator-style calls read as MasterMath notation** — a whole input of
+  the form `integrate(f, x, 0, inf)` (also SymPy's tuple bounds), `int(f, x)`,
+  `diff(f, x[, n])`, `derivative(f, x)`, `limit(f, x, a[, '+'])`,
+  `solve(f, x)` or `solve([eq1, eq2], [x, y])` is translated to the notation
+  the solvers speak (`∫_a^b f dx`, `d/dx f`, `lim x->a f`,
+  `solve for x: f = 0` — the named unknown is kept, so `solve(a*x + b, a)`
+  answers for `a` — and `eq1; eq2`), and the answer carries a note saying
+  how the call was read.
+  This is the syntax WolframAlpha, SymPy and AI chatbots emit — Google's AI
+  Mode handed out "copy-paste ready inputs for MasterMath" in exactly this
+  form (December 2026 review); each call used to be wrapped in a second ∫,
+  refused as an engine limitation, and told the student the input was
+  "valid mathematical input". A call embedded in a larger expression is
+  left alone and still refuses honestly.
+
+### Changed
+- **Composite products show the u-substitution working** — for a product
+  with a composite transcendental factor (`x³·e^(−x²)`, `x·e^(x²)`,
+  `x·cos(x²)`), the verified u-substitution walkthrough now runs before the
+  direct engine, which used to answer in one jump and hide the `u = g(x)`
+  working. The candidate list also tries a sign-stripped inner (`u = x²`
+  for `e^(−x²)`), whose leftover powers the rewrite can actually absorb.
+- **One-jump answers never cite a method no step shows** — the direct
+  path's rule label for a two-family product is now "Table antiderivative"
+  (matching its Key Insight), never "(Integration by parts)" above an
+  answer with no u or dv in sight (December 2026 review).
+
+## [1.77.0] - 2026-11-11
+
+Includes the fixes first written on this branch as 1.76.1 (every equation
+root checked before it is shown); that number went to another release on
+`main` before this one was merged.
+
+### Added
+- Roots in a + b√n are worked exactly (`algebra/surdRoots.js`), a nested root
+  undone when it has a square root in the field: x² = 3 + 2√2 is x = ±(1 + √2)
+  and a repeated root is √2, not a quotient with a radical below the line. Each
+  root is proved by substitution in exact arithmetic.
+- A quadratic with coefficients past 10^9 no longer waits on Algebrite, which
+  took 18 s to a minute: a common factor is divided out, and otherwise the
+  formula runs in exact integers.
+- A written-out quartic with π, e or a square root comes back as decimals in
+  a moment, all four roots accounted for: multiplied back they give the
+  polynomial, and complex ones come in conjugate pairs. A closed form too long
+  to read becomes decimals too.
+
+### Fixed
+- A repeated root keeps its count where Algebrite listed it once:
+  (x − π)²(x² + 1) = 0 is x = π with multiplicity 2. The count is proven from
+  the derivatives, and two roots that merely round alike are refused, never
+  merged.
+- Several absolute values with a constant made of roots stay exact:
+  |x| + |x − 2| = √5 is x = 1 ± √5/2, worked piece by piece, instead of
+  x ≈ −0.118 or x ≈ 2.118 from the numeric search. Piece equations show √10
+  and 3√2, not √2*√5 and 3*√2. Logarithms stay with the other methods:
+  Algebrite leaves log(100) as ln(100)/ln(10), so the middle piece of
+  |x| + |x − 2| = log(100) would not be seen to hold for every x.
+  A constant that is 0 in value but that Algebrite cannot reduce to 0, such
+  as a nested root, leaves the method for the same reason, and a root that
+  would be a nested radical or a quotient of sums goes to the numeric route.
+- The numeric search no longer reports a root where the equation is
+  undefined. |x| + |x − 1| + (x − 2)/(x − 2) = 4 answered x = −1 or x ≈ 2,
+  and e^x + (x − 1)/(x − 1) = e + 1 answered x ≈ 1. The search closes on a
+  number just beside the point, where the fraction is still 1, so the check
+  by substitution passed. Such a root is now rejected, with the reason shown.
+- Equations found wrong by the new cross-check. Two sides that are the same
+  product, (x − 1)(x − 2) = (x − 1)(x − 2), listed its factors' roots instead
+  of all real numbers. A decimal in |…| with a factor outside, 2|3x − 0.3| =
+  0.3, crashed on Algebrite's "0.150000..." and showed the typed equation as
+  Solved; an equation that cannot be worked is now refused. The numeric search
+  lost a negative x under an odd root, x^(2/3) − 0.3x^(1/3) − 0.4 = 0. A
+  rounded root was written with = when another candidate had been rejected.
+- A cubic with π, e or a square root in its coefficients comes back in a
+  moment as decimals, the number of real roots read off the discriminant. It
+  took Algebrite about ten seconds to write out Cardano's formula, which could
+  run past the solve budget and could not be read when it did not.
+- A decimal beside π or a square root in a polynomial no longer loses a root:
+  (x − π)(x − π − 0.25)(x + 1) = 0 listed two of its three. An answer that
+  divides by 0, such as x = 1/0 + √2 for two roots almost equal, is refused
+  instead of shown as Solved.
+- Every root from Algebrite's roots, real or complex, is substituted back
+  into the polynomial and the equation as typed before it is reported, with a
+  tolerance sized by the equation's own terms, and the equation is refused if
+  one does not balance. The check shown in the steps only decided whether
+  that line was printed. A root at a zero of a denominator is rejected even
+  when rounding leaves a finite value there: x²/(x − 1 − √2) =
+  (1 + √2)²/(x − 1 − √2) listed the point where it is undefined.
+- A root whose written form hides whether it is real or complex is shown as a
+  decimal: x² + πx + 10 = 0 printed its complex roots with no i, and
+  x² = 1 + √2 wrote its real roots with one. With more than eight roots to
+  list, the equation is refused instead.
+- Brackets round a whole equation are read as the equation: (x² = 4) answered
+  "No solution", because each side was left with an unbalanced bracket.
+### Changed
+- The check in the steps writes ≈ beside a rounded root, not =, as the answer
+  already did: "x ≈ -3.9694 gives (2/3)^x = 5".
+
 ## [1.76.5] - 2026-11-19
 
 ### Fixed

@@ -46,6 +46,127 @@ function textbookOrder(expanded, Algebrite) {
   return text;
 }
 
+// The multiplying-out itself, as it is written by hand (December 2026;
+// before, the step said only "Multiply out every product of sums"):
+//   (x + 2)(x − 3) = x·x + x·(−3) + 2·x + 2·(−3) = x² − 3x + 2x − 6 = x² − x − 6
+// one pair of brackets at a time, a power first written as a repeated
+// product, a fourth power or higher of two terms by the binomial theorem,
+// a minus sign in front applied at the end, and the pieces of a sum added
+// last. Polynomial products only: null for a quotient, a function or a
+// fractional power, and the caller keeps its one-line description. Every
+// line is Algebrite's own product of the two pieces shown, so the working
+// cannot disagree with the verified result.
+const MAX_PRODUCTS = 16;
+const PASCAL = {
+  4: [1, 4, 6, 4, 1],
+  5: [1, 5, 10, 10, 5, 1],
+  6: [1, 6, 15, 20, 15, 6, 1],
+  7: [1, 7, 21, 35, 35, 21, 7, 1],
+  8: [1, 8, 28, 56, 70, 56, 28, 8, 1],
+};
+
+function expandWorking(expression, Algebrite) {
+  const text = stripOuterParens(String(expression).trim());
+  if (/[a-z]{2,}\(|\/|\^\s*\(|\^\s*[a-z]|\.\d|[|√]/i.test(text)) return null;
+  const run = (code) => {
+    try { const out = String(Algebrite.run(code)).trim(); return !out || /stop|error|nil/i.test(out) ? null : out; } catch { return null; }
+  };
+  const order = (s) => textbookOrder(s, Algebrite);
+  const termsOf = (s) => splitTerms(s).map((t) => t.signed.trim());
+  const isSum = (s) => splitTerms(s).length > 1;
+  const inBrackets = (s) => (isSum(s) || /^-/.test(s.trim()) ? `(${beautify(s)})` : beautify(s));
+  const powerOf = (raw) => {
+    const m = raw.match(/^\((.+)\)\^(\d+)$/);
+    return m && stripOuterParens(`(${m[1]})`) === m[1] ? { inner: m[1], n: Number(m[2]) } : null;
+  };
+  const steps = [];
+  const pieces = [];
+  for (const { signed } of splitTerms(text)) {
+    const negative = /^-/.test(signed.trim());
+    const body = signed.trim().replace(/^[-+]\s*/, '');
+    const typed = splitTopLevel(body, '*').map((f) => f.trim()).filter(Boolean);
+    // (x + 2)^4 on its own: the binomial theorem, not four rounds of
+    // multiplying.
+    const lone = typed.length === 1 ? powerOf(typed[0]) : null;
+    let current = null;
+    if (lone && lone.n >= 4) {
+      const ab = termsOf(lone.inner);
+      const row = PASCAL[lone.n];
+      if (ab.length !== 2 || !row) return null;
+      const [a, b] = ab;
+      const n = lone.n;
+      const up = (base, k) => (k === 0 ? '' : k === 1 ? inBrackets(base) : `${/^(?:\d+|[a-z])$/i.test(base) ? base : `(${beautify(base)})`}^${k}`);
+      const general = row.map((c, k) => `${c === 1 ? '' : c}${n - k ? `a${n - k > 1 ? `^${n - k}` : ''}` : ''}${k ? `b${k > 1 ? `^${k}` : ''}` : ''}`).join(' + ');
+      const filled = row.map((c, k) => [c === 1 ? '' : String(c), up(a, n - k), up(b, k)].filter(Boolean).join('·')).join(' + ');
+      const result = run(`expand((${lone.inner})^${n})`);
+      if (!result) return null;
+      current = order(result);
+      steps.push(`A power this high is quicker by the binomial theorem. Its coefficients are row ${n} of Pascal's triangle, ${mark(row.join(', '))}: ${mark(`(a + b)^${n} = ${general}`)}.`);
+      steps.push(`Here ${mark(`a = ${beautify(a)}`)} and ${mark(`b = ${beautify(b)}`)}: ${mark(`${beautify(body)} = ${filled}`)}.`);
+      steps.push(`Work out each term: ${mark(beautify(current))}.`);
+    } else {
+      const factors = [];
+      for (const raw of typed) {
+        const pow = powerOf(raw);
+        if (pow) {
+          if (pow.n < 1 || pow.n > 3) return null;
+          for (let i = 0; i < pow.n; i += 1) factors.push(pow.inner);
+        } else if (/\)\^/.test(raw)) {
+          return null;
+        } else {
+          factors.push(stripOuterParens(raw));
+        }
+      }
+      if (!factors.some(isSum)) { pieces.push(signed.trim()); continue; }
+      if (lone && isSum(lone.inner)) {
+        steps.push(`A power is a repeated product: ${mark(`${beautify(body)} = ${Array.from({ length: lone.n }, () => `(${beautify(lone.inner)})`).join('')}`)}.`);
+      }
+      let rounds = 0;
+      for (const f of factors) {
+        if (current === null) { current = f; continue; }
+        const A = termsOf(current);
+        const B = termsOf(f);
+        const next = run(`expand((${current})*(${f}))`);
+        if (!next) return null;
+        // Two single terms (2·x) are one term: nothing to distribute.
+        if (A.length === 1 && B.length === 1) { current = next; continue; }
+        if (A.length * B.length > MAX_PRODUCTS) return null;
+        const products = [];
+        const shown = [];
+        for (const a of A) {
+          for (const b of B) {
+            const product = run(`(${a})*(${b})`);
+            if (!product) return null;
+            products.push(product);
+            shown.push(`${inBrackets(a)}·${inBrackets(b)}`);
+          }
+        }
+        const lead = `${inBrackets(current)}${inBrackets(current).startsWith('(') || inBrackets(f).startsWith('(') ? '' : '·'}${inBrackets(f)}`;
+        const uncollected = beautify(products.join(' + ').replace(/\+ -/g, '- '));
+        const collected = beautify(order(next));
+        const same = uncollected.replace(/\s+/g, '') === collected.replace(/\s+/g, '');
+        if (A.length === 1 || B.length === 1) {
+          steps.push(`Distribute — the single term multiplies every term in the bracket: ${mark(`${lead} = ${shown.join(' + ')} = ${collected}`)}.`);
+        } else {
+          steps.push(`${rounds === 0 ? 'Multiply each term of the first bracket by each term of the second' : 'Multiply that result by the next bracket the same way, term by term'}: ${mark(`${lead} = ${shown.join(' + ')}`)}.`);
+          steps.push(same ? `That is ${mark(collected)}.` : `That is ${mark(uncollected)}; collect like terms: ${mark(collected)}.`);
+        }
+        rounds += 1;
+        current = order(next);
+      }
+    }
+    if (negative) {
+      const flipped = run(`expand(-(${current}))`);
+      if (!flipped) return null;
+      steps.push(`The minus sign in front changes every sign: ${mark(`−(${beautify(current)}) = ${beautify(order(flipped))}`)}.`);
+      current = order(flipped);
+    }
+    pieces.push(current);
+  }
+  if (!steps.length) return null;
+  return { steps, pieces };
+}
+
 export async function expandExpression(expression) {
   try {
     const Algebrite = await loadAlgebrite();
@@ -55,12 +176,24 @@ export async function expandExpression(expression) {
     // Every letter is checked, not only x: with a constant in it the
     // one-letter check could not evaluate, and the input came back unexpanded.
     if (!expressionsEqualInAllLetters(expression, expanded)) return null;
+    let working = null;
+    try { working = expandWorking(expression, Algebrite); } catch { working = null; }
+    const together = working && working.pieces.length > 1
+      ? [`Put the pieces together and collect like terms: ${mark(`${working.pieces.map((p, i) => (splitTerms(p).length > 1 ? `(${beautify(p)})` : i > 0 && /^-/.test(p) ? `(${beautify(p)})` : beautify(p))).join(' + ')} = ${beautify(expanded)}`)}.`]
+      : [];
     return {
-      steps: [
-        `Expand: ${beautify(expression)}`,
-        'Multiply out every product of sums, then collect like terms.',
-        `Result: ${beautify(expanded)} (confirmed numerically at several values).`,
-      ],
+      steps: working
+        ? [
+          `Expand: ${mark(beautify(expression))}`,
+          ...working.steps,
+          ...together,
+          `Result: ${mark(beautify(expanded))} (confirmed numerically at several values).`,
+        ]
+        : [
+          `Expand: ${beautify(expression)}`,
+          'Multiply out every product of sums, then collect like terms.',
+          `Result: ${beautify(expanded)} (confirmed numerically at several values).`,
+        ],
       answer: beautify(expanded),
       tips: ['Expanding is the reverse of factoring; each term of one bracket multiplies each term of the other.', `${mark('(a + b)² = a² + 2ab + b²')} — the middle term is the one students drop.`, `Collect like terms at the end, and check by substituting a value into both forms: at ${mark('x = 1')}, ${mark('(x + 1)² = 4')} and ${mark('x² + 2x + 1 = 4')}.`],
       common_mistakes: [`Writing ${mark('(a + b)²')} as ${mark('a² + b²')}.`, 'Losing a sign when a bracket is subtracted.'],

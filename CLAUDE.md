@@ -209,7 +209,9 @@ project exercises (about 2,200) and compares a refactor against it.
 Modules: `arithmeticSolver` (PEMDAS working, exact fractions; gcd, lcm and
 mod worked; ≈ beside a rounded decimal, = only beside an exact one), `algebraSolver`
 (equations: linear → `linearEquationSolver` in exact fractions; one exponential
-with a linear exponent isolated and logged (`solveSingleExponential`); quadratics with
+with a linear exponent isolated, then its exponents compared when the other
+side is a power of the base (2^x = 8; 4^x = 8 in base 2), else logged
+(`solveSingleExponential`); quadratics with
 factoring or the formula; cubics and higher by the Rational Root Theorem and
 synthetic division (`solveByRationalRoots`, shown step by step) down to a
 quadratic, the rest to `polynomialRoots` without calling Algebrite — its
@@ -218,10 +220,13 @@ substitutions; |g| = an expression and |A| = |B| in cases; a product = 0
 factor by factor (`algebra/zeroProduct.js`); exponentials in a common base
 or by logs (`algebra/exponentialBases.js`); u = x^p
 (`algebra/powerSubstitution.js`); two square roots (`algebra/twoRadicals.js`);
+roots in a + b√n in exact arithmetic, a nested root undone (`algebra/surdRoots.js`);
 the numeric scan last, saying it is a numeric answer and naming the hand
 method for the shape (a gap found there is a method to add, not a scan to
 keep); Algebrite roots checked for completeness against the degree,
-anything above degree 12 to `polynomialRoots`; simplification; factoring),
+anything above degree 12 to `polynomialRoots`; simplification; factoring;
+expand multiplied out term by term, the binomial theorem from a fourth power
+(`expandWorking` in `algebra/expressions.js`)),
 `polynomialRoots` (exact reader, `factorByRationalRoots`, Sturm counting,
 exact bisection, verified complex roots, cap `MAX_POLYNOMIAL_DEGREE` = 100), `systemsSolver` (2×2 Cramer, 3×3 Gaussian,
 non-linear by substitution; linearity read off the parse tree by
@@ -274,7 +279,10 @@ factor() or simplify there, which ground for 15–150 s; the poles of f′ from
 the exact root finder),
 `implicitDerivativeSolver` (dy/dx of F(x, y) = 0 term by term, checked by
 following the curve; "at (a, b)"),
-`integralsSolver` (direct / `substitutionSolver` / a polynomial times a
+`integralsSolver` (direct / `substitutionSolver` (the du factor pulled out
+whole, never "dx = du/…"; an integral in the new letter that needs by parts
+is worked under w; x times a root of a polynomial of degree ≥ 2 is u = that
+polynomial, tried before any trigonometric substitution) / a polynomial times a
 root of a linear inside, P(x)·(ax + b)^r, by u = ax + b with x written in u
 (`integratePolynomialTimesLinearPower`) / `byPartsSolver` /
 `trigSubstitutionSolver` (√(a² − b²x²); x^m·(x² ± a²)^(k/2) and
@@ -293,9 +301,10 @@ repeated real root takes one term per power, its constants the Taylor
 coefficients at the root) /
 form substitutions u = eˣ and x = u² / a power of a linear inside,
 c·(ax + b)^r, by u = ax + b in its own form (`integrals/linearPower.js`) /
-definite / improper; a definite
-integral with no antiderivative found is estimated numerically and said to
-be: two step sizes must agree, an infinite range must settle), `requestSolver` (one thing asked in words, read by
+definite (the antiderivative's own working shown, each bound substituted,
+then the subtraction; the value never depends on the form shown) / improper;
+a definite integral with no antiderivative found is estimated numerically and
+said to be: two step sizes must agree, an infinite range must settle), `requestSolver` (one thing asked in words, read by
 `readRequestPhrases` in `api/requests.js` and dispatched by `solveRequest`: the
 period (lcm of the terms' periods), amplitude, tangent-line equation,
 inverse (operations undone one at a time, or (ax + b)/(cx + d); checked by
@@ -463,6 +472,14 @@ placeholder (`RouteFallback`) is a screen tall so the footer never jumps.
   0 confidently-wrong is the bar), the October 2026 test list
   (`tests/octoberTestList.test.js`, 95 cases from
   `docs/evaluations/2026-10/test-cases.json`) and a build-preload check.
+- `tests/equationCrossCheck.test.js` — every file in `solvers/algebra/` is in
+  the registry (`tests/helpers/equationMethods.js`), with seeded families of
+  awkward inputs read back and compared with a dense grid, or exempt with its
+  reason and the tests that cover it. A new file that is neither fails the
+  suite. It covers that folder only: `linearEquationSolver.js` and the other
+  topics' solvers sit outside it. The grid is an oracle,
+  not a proof: it cannot see a root that touches without crossing, or two
+  roots inside one step, so exact targeted tests stay beside it.
 - `npm run smoke` — Playwright against the production build, desktop and
   phone: pages, every example, worker + budget + Cancel, CSP, accessibility
   (axe-core, WCAG 2.1 AA rules, light and dark). Run it after any change to
@@ -476,6 +493,12 @@ placeholder (`RouteFallback`) is a screen tall so the footer never jumps.
   ran out in November 2026. It needs the `NETLIFY_AUTH_TOKEN` repository secret.
 - When an outside review lands, reproduce each claim before agreeing, then
   sweep the same class of input for more.
+- **A new equation method in `solvers/algebra/`** (the PR template repeats this): add it to the
+  registry with families in π, e, decimals, fractions, square roots, x in a
+  denominator, true everywhere and true nowhere (`awkward(...)` gives all of
+  them from one shape); set `answered` so the method must really be the one
+  answering; add exact tests for what a scan cannot see (a repeated root, the
+  exact form of the answer); and plant a bug in a copy to see a family fail.
 
 ## Release process (required)
 

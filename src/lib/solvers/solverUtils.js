@@ -37,7 +37,9 @@ export {
   hasVariable,
   piForm,
   exactForm,
+  functionRoots,
   exactDecimals,
+  decimalsAsFractions,
   exactDecimalSigns,
   splitVariableProducts,
 } from './utils/text.js';

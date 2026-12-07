@@ -25,6 +25,7 @@ import { math, lnify, splitTerms, structuralPeriod, definedEverywhere } from '..
 import { growthLimitAtInfinity } from './growth.js';
 import { tryLimitLaws, leadingPower } from './laws.js';
 import { longLiteral } from './steps.js';
+import { readPolynomial } from '../polynomialRoots.js';
 
 // The notation growthForm reads: √u as sqrt(u), |u| as (u) (it is positive
 // far out on the right; at −∞ a logarithm is refused anyway).
@@ -182,6 +183,52 @@ function logOfPowerLike(term, v, sign) {
 
 // One term, proved or null: its growth form, the limit laws, or a decaying
 // growth form times bounded periodic factors (squeezed to 0).
+// R(t)·e^(E(t)), with R a polynomial or a quotient of polynomials and E a
+// polynomial that runs to −∞ that way (−t², −t³ + t at +∞): the term → 0.
+// The proof is the comparison a course gives: a polynomial's leading term
+// decides its sign and size far out, so E(t) ≤ −c·|t| there for some c > 0
+// and |R(t)| ≤ C·|t|^p, and |t|^p·e^(−c|t|) → 0. The growth rates above read
+// a linear exponent only, so the antiderivative of x³·e^(−x²),
+// −½(x² + 1)·e^(−x²), was left unproved and ∫₀^∞ x³·e^(−x²) dx refused
+// (December 2026). Exponents are added exactly: e^(t²)·e^(−t²) is not a
+// decay. Null when the term is not of this shape or does not decay.
+function polynomialTimesDecay(factors, v, sign) {
+  const exponentOf = (text) => {
+    let n;
+    try { n = math.parse(text); } catch { return null; }
+    while (n.type === 'ParenthesisNode') n = n.content;
+    if (n.type === 'OperatorNode' && n.op === '^' && n.args[0].type === 'SymbolNode' && n.args[0].name === 'e') return n.args[1].toString();
+    if (n.type === 'FunctionNode' && n.fn.name === 'exp' && n.args.length === 1) return n.args[0].toString();
+    return null;
+  };
+  const mentions = (text) => new RegExp(`(?<![a-z])${v}(?![a-z])`, 'i').test(text);
+  const total = [];
+  let exponentials = 0;
+  for (const f of factors) {
+    const exponent = exponentOf(f.text);
+    if (exponent === null) {
+      // A constant, or a polynomial (above or below the line).
+      if (!mentions(f.text)) continue;
+      const P = readPolynomial(f.text, v);
+      if (!P || P.tooHigh) return null;
+      continue;
+    }
+    const E = readPolynomial(exponent, v);
+    if (!E || E.tooHigh) return null;
+    exponentials += 1;
+    E.coefficients.forEach((c, i) => {
+      const q = f.inv ? math.fraction(c).neg() : math.fraction(c);
+      total[i] = total[i] ? total[i].add(q) : q;
+    });
+  }
+  if (!exponentials) return null;
+  let degree = total.length - 1;
+  while (degree > 0 && Number(total[degree].n) === 0) degree -= 1;
+  if (degree < 1) return null;
+  const leading = Number(total[degree].s) * (sign < 0 && degree % 2 === 1 ? -1 : 1);
+  return leading < 0 ? { value: 0 } : null;
+}
+
 function termLimit(term, v, sign, Algebrite = null, depth = 0) {
   const direct = growthLimitAtInfinity(growthReadable(term), v, sign);
   if (direct !== null && !Number.isNaN(direct)) return { value: direct };
@@ -203,6 +250,8 @@ function termLimit(term, v, sign, Algebrite = null, depth = 0) {
     else factors.push({ text: n.toString(), inv });
   };
   flatten(node, false);
+  const decay = polynomialTimesDecay(factors, v, sign);
+  if (decay) return decay;
   const bounded = factors.filter((f) => !f.inv && boundedFactor(f.text, v));
   if (bounded.length) {
     const rest = factors.filter((f) => !bounded.includes(f)).map((f) => (f.inv ? `1/(${f.text})` : `(${f.text})`));

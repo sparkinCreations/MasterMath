@@ -11,6 +11,7 @@ import {
   expressionsNumericallyEqual,
   splitTopLevel,
   stripOuterParens,
+  functionRoots,
   mark,
 } from '../solverUtils.js';
 import { quotientRuleForm } from './quotient.js';
@@ -20,7 +21,7 @@ import { quotientRuleForm } from './quotient.js';
 // Likewise exp(x) → e^x. (?<![a-z]) not \b: beautify writes 2*log(x) as 2log(x).
 // (…)^(1/2) → √(…), with Algebrite's −x² + 1 inside read as 1 − x², so
 // arcsin′ shows as 1/√(1 − x^2), not 1/((-x^2 + 1)^(1/2)).
-export const lnify = (s) => beautify(s)
+export const lnify = (s) => functionRoots(beautify(s))
   .replace(/(?<![a-z])log\(/g, 'ln(')
   .replace(/(?<![a-z])exp\(([a-z]|\d+)\)/g, 'e^$1')
   .replace(/(?<![a-z])exp\(([^()]+)\)/g, 'e^($1)')
@@ -243,7 +244,7 @@ function derivText(expr, variable, Algebrite) {
   try {
     const d = Algebrite.derivative(rewriteReciprocalTrig(expr), variable).toString();
     if (isAlgebriteFailure(d) || isUnevaluatedOperator(d)) return null;
-    return lnify(d);
+    return lnify(trigRatioForm(d, variable));
   } catch { return null; }
 }
 
@@ -341,13 +342,16 @@ function workedRuleSteps(term, variable, label, Algebrite) {
     let outerDerivText = null;
     let coef = '';
     let m;
-    if ((m = inner.match(/^(-?\s*(?:[\d.]+\s*\*?\s*)?)((?:sin|cos|tan|sec|csc|cot|ln|log|sqrt|arcsin|arccos|arctan|sinh|cosh|tanh)\s*\(\s*[a-z]\s*\))\s*\^\s*(\d+)$/i))) {
-      // sin(x)^n: the inside is sin(x) itself, the outer is u^n.
+    if ((m = inner.match(/^(-?\s*(?:[\d.]+\s*\*?\s*)?)((?:sin|cos|tan|sec|csc|cot|ln|log|sqrt|arcsin|arccos|arctan|sinh|cosh|tanh)\s*\(\s*[a-z]\s*\))\s*\^\s*(\d+|\(-?\d+(?:\/\d+)?\))$/i))) {
+      // sin(x)^n: the inside is sin(x) itself, the outer is u^n. The power
+      // may be a fraction in brackets: sin(x)^(1/2) was read as sin of
+      // "x)^(1/2" (December 2026).
       coef = m[1];
       g = m[2];
-      const n = m[3];
-      outerText = `${U}^${n}`;
-      outerDerivText = Number(n) === 2 ? `2·${U}` : `${n}·${U}^${Number(n) - 1}`;
+      const n = m[3].replace(/[()]/g, '');
+      const whole = /^\d+$/.test(n);
+      outerText = whole ? `${U}^${n}` : `${U}^(${n})`;
+      outerDerivText = !whole ? `(${n})·${U}^(${n} − 1)` : Number(n) === 2 ? `2·${U}` : `${n}·${U}^${Number(n) - 1}`;
     } else if ((m = inner.match(/^(-?\s*(?:[\d.]+\s*\*?\s*)?)\((.+)\)\s*\^\s*(\(?-?[\d./]+\)?)$/))) {
       // (g)^n
       coef = m[1];
@@ -386,6 +390,9 @@ function workedRuleSteps(term, variable, label, Algebrite) {
       outerDerivText = `−${c === '1' ? '' : `${c}·`}${U}^(−2) = −${c}/${U}²`;
     }
     if (!g || !hasVariable(g, v)) return [];
+    // An inside with unmatched brackets was cut out of the text wrongly:
+    // show the rule and the result without a made-up interior.
+    if (!bracketsBalance(g)) return [];
     // If the "inner" is itself just the variable there is no chain to show.
     if (stripOuterParens(g).trim() === v) return [];
     const dg = derivText(g, v, Algebrite);
@@ -419,15 +426,55 @@ function workedRuleSteps(term, variable, label, Algebrite) {
 // the two forms agree numerically, so a mis-read leaves the original alone.
 export function trigRatioForm(expr, variable) {
   const s = String(expr);
+  // Likewise the reciprocal forms a table of derivatives uses: d/dx tan(x)
+  // is sec²(x) and d/dx sec(x) is sec(x)·tan(x). The rule line said so and
+  // the result under it read 1/(cos(x)^2) and sin(x)/(cos(x)^2) (December
+  // 2026). A numerator 1 is dropped, a single letter or number in front
+  // multiplies; a bracketed numerator keeps its fraction.
   const out = s
+    .replace(/\bsin\(([^()]*)\)\s*\/\s*\(cos\(\1\)\^2\)/g, 'sec($1)*tan($1)')
+    .replace(/\bcos\(([^()]*)\)\s*\/\s*\(sin\(\1\)\^2\)/g, 'csc($1)*cot($1)')
+    .replace(/(?<![\w.)])1\s*\/\s*\(cos\(([^()]*)\)\^2\)/g, 'sec($1)^2')
+    .replace(/(?<![\w.)])1\s*\/\s*\(sin\(([^()]*)\)\^2\)/g, 'csc($1)^2')
+    .replace(/\s*\/\s*\((cos|sin)\(([^()]*)\)\^2\)/g, (m, fn, arg, at, text) => (singleFactorBefore(text, at) ? `*${fn === 'cos' ? 'sec' : 'csc'}(${arg})^2` : m))
     .replace(/\bcos\(([^()]*)\)\s*\/\s*sin\(\1\)(?!\s*\^)/g, 'cot($1)')
-    .replace(/\bsin\(([^()]*)\)\s*\/\s*cos\(\1\)(?!\s*\^)/g, 'tan($1)');
+    .replace(/\bsin\(([^()]*)\)\s*\/\s*cos\(\1\)(?!\s*\^)/g, 'tan($1)')
+    // One style in one answer: beside a sec or csc, 2x/cos(x) is 2x·sec(x).
+    .replace(/\s*\/\s*(cos|sin)\(([^()]*)\)(?!\s*\^)/g, (m, fn, arg, at, text) => (/\b(?:sec|csc)\(/.test(text) && singleFactorBefore(text, at) ? `*${fn === 'cos' ? 'sec' : 'csc'}(${arg})` : m));
   if (out === s) return s;
   try {
     return expressionsNumericallyEqual(rewriteReciprocalTrig(out), rewriteReciprocalTrig(s), variable) ? out : s;
   } catch {
     return s;
   }
+}
+
+function bracketsBalance(text) {
+  let depth = 0;
+  for (const ch of text) {
+    if (ch === '(') depth += 1;
+    else if (ch === ')') depth -= 1;
+    if (depth < 0) return false;
+  }
+  return depth === 0;
+}
+
+// Is the text before a "/" one factor — a letter, a number, or a function
+// call such as tan(x) — so that X/cos² may be written X·sec²? A bracketed
+// sum, (1 + sin(x))/cos², keeps its fraction.
+function singleFactorBefore(text, at) {
+  const before = text.slice(0, at).trimEnd();
+  if (/[a-z0-9]$/i.test(before)) return true;
+  if (!before.endsWith(')')) return false;
+  let depth = 0;
+  for (let i = before.length - 1; i >= 0; i -= 1) {
+    if (before[i] === ')') depth += 1;
+    else if (before[i] === '(') {
+      depth -= 1;
+      if (depth === 0) return /[a-z]$/i.test(before.slice(0, i));
+    }
+  }
+  return false;
 }
 
 function stripOuterSign(term) {

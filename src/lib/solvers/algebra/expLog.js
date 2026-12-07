@@ -13,6 +13,7 @@ import {
   linearCoefficients,
   realOddRoots,
   gcd,
+  stripOuterParens,
 } from '../solverUtils.js';
 import {
   parseRootsList,
@@ -389,9 +390,50 @@ export function solveSingleExponential(equation, variable) {
   const Lint = Lfrac ? fracText(Lfrac) : null;
   const lnBase = base.startsWith('(') ? `ln${base}` : `ln(${base})`;
   const logOf = base === 'e' ? `ln(${Ktext})` : `ln(${Ktext})/${lnBase}`;
-  steps.push(base === 'e'
-    ? `Take ${mark('ln')} of both sides (${mark('ln(e^u) = u')}): ${mark(`${linear} = ${Lint !== null ? Lint : logOf}`)}`
-    : `Take ${mark('ln')} of both sides (${mark(`ln(${base}^u) = u·${lnBase}`)}), then divide by ${mark(`${lnBase}`)}: ${mark(`${linear} = ${Lint !== null ? Lint : logOf}`)}`);
+  // The right side is itself a power of the base (8 = 2³, 2 = 4^(1/2),
+  // 1/8 = 2^(−3)): equate the exponents, as it is done by hand. Logarithms
+  // are for when it is not (December 2026: 2^x = 8 took ln of both sides).
+  const sameBase = Lint !== null && base !== 'e' && !(Lint === '1' || Lint === '0');
+  // 4^x = 8: neither is a whole power of the other, but both are powers of
+  // 2. c is the smallest whole number the base is a power of (4 = 2², 27 =
+  // 3³); then K = c^n with n whole, and the exponents m·(px + q) and n are
+  // compared.
+  const common = (() => {
+    if (!sameBase || /^-?\d+$/.test(Lint) || !/^\d+$/.test(base)) return null;
+    const B = Number(base);
+    for (let c = 2; c * c <= B; c += 1) {
+      const m = Math.round(Math.log(B) / Math.log(c));
+      if (m < 2 || c ** m !== B) continue;
+      const n = Lfrac.mul(m);
+      const mp = p.mul(m);
+      const mq = q.mul(m);
+      if (Number(n.d) !== 1 || Number(mp.d) !== 1 || Number(mq.d) !== 1) return null;
+      const a = Number(mp.s) * Number(mp.n);
+      const d = Number(mq.s) * Number(mq.n);
+      const lead = a === 1 ? v : a === -1 ? `-${v}` : `${a}${v}`;
+      return { c, m, n: fracText(n), exponent: d === 0 ? lead : `${lead} ${d > 0 ? '+' : '-'} ${Math.abs(d)}` };
+    }
+    return null;
+  })();
+  const shownK = Ktext.replace(/\s*\/\s*/g, '/');
+  const shownBase = stripOuterParens(base);
+  const raised = (to, n) => `${to}^${/^\d+$/.test(n) || /^[a-z]$/.test(n) ? n : `(${n})`}`;
+  if (common) {
+    const inner = /^[a-z]$/.test(linear) ? linear : `(${linear})`;
+    const through = `${raised(common.c, `${common.m}${inner}`)}${common.exponent.replace(/\s/g, '') === `${common.m}${inner}`.replace(/\s/g, '') ? '' : ` = ${raised(common.c, common.exponent)}`}`;
+    steps[0] = `The variable appears once, in the exponent of ${mark(power)}: isolate that power, then write both sides as powers of one base.`;
+    steps.push(`Write both sides as powers of ${mark(common.c)}: ${mark(`${power} = (${common.c}^${common.m})^${inner} = ${through}`)} and ${mark(`${shownK} = ${raised(common.c, common.n)}`)}.`);
+    steps.push(`Equal powers of the same base have equal exponents: ${mark(`${common.exponent} = ${common.n}`)}`);
+  } else if (sameBase) {
+    const asPower = raised(base, Lint);
+    steps[0] = `The variable appears once, in the exponent of ${mark(power)}: isolate that power, then write the other side as a power of ${mark(shownBase)} too.`;
+    steps.push(`Write ${mark(shownK)} as a power of ${mark(shownBase)}: ${mark(`${shownK} = ${asPower}`)}, so ${mark(`${power} = ${asPower}`)}.`);
+    steps.push(`Equal powers of the same base have equal exponents: ${mark(`${linear} = ${Lint}`)}`);
+  } else {
+    steps.push(base === 'e'
+      ? `Take ${mark('ln')} of both sides (${mark('ln(e^u) = u')}): ${mark(`${linear} = ${Lint !== null ? Lint : logOf}`)}`
+      : `Take ${mark('ln')} of both sides (${mark(`ln(${base}^u) = u·${lnBase}`)}), then divide by ${mark(`${lnBase}`)}: ${mark(`${linear} = ${Lint !== null ? Lint : logOf}`)}`);
+  }
   const x = (L - lin.d) / lin.k;
   let xText;
   if (Lint !== null) {
@@ -417,7 +459,7 @@ export function solveSingleExponential(equation, variable) {
     else xText = `${cn}${wrapped}/${cd}`;
     xText = `${xText} (≈ ${formatNumber(x)})`;
   }
-  if (!(lin.k === 1 && lin.d === 0)) steps.push(`Solve the linear equation for ${mark(v)}: ${mark(`${v} = ${xText.replace(/ \(≈ .*\)$/, '')}`)}`);
+  if (!(lin.k === 1 && lin.d === 0) || common) steps.push(`Solve the linear equation for ${mark(v)}: ${mark(`${v} = ${xText.replace(/ \(≈ .*\)$/, '')}`)}`);
   // The candidate must satisfy the original equation.
   try {
     const l = lhs.evaluate({ [v]: x });

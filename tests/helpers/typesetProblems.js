@@ -189,7 +189,19 @@ export const CONVERTED = [
   // 1.76.0: the new methods' own tips.
   ['auto', 'x*(x-1)*ln(x) = 0'], ['auto', 'x^2*(x+2)*sqrt(x-1) = 0'], ['auto', 'abs(x-1) = abs(2x+3)'], ['auto', '2^(x+1) = 3^x'],
   // Several absolute values with pi, on every piece, and in decimals.
-  ['auto', 'abs(x) + abs(x-2) = 4*pi'], ['auto', 'abs(x-pi) + abs(x+pi) = 2*pi'], ['auto', 'abs(x) + abs(-x) = 2*abs(x)'], ['auto', 'abs(x-0.1) + abs(x-0.3) = 0.2'],
+  ['auto', 'abs(x) + abs(x-2) = 4*pi'], ['auto', 'abs(x-pi) + abs(x+pi) = 2*pi'], ['auto', 'abs(x) + abs(-x) = 2*abs(x)'], ['auto', 'abs(x-0.1) + abs(x-0.3) = 0.2'], ['auto', 'abs(2*x-sqrt(5)) + abs(x) = 3'], ['algebra', 'abs(x)+abs(x-1)+(x-2)/(x-2)=4'], ['algebra', 'x^3 - 2*pi*x + 4*pi = 0'], ['algebra', 'x^2 + pi*x + 10 = 0'], ['algebra', 'x^2 = 3 + 2*sqrt(2)'], ['algebra', 'x^2 = 1 + sqrt(2)'], ['algebra', 'x^4 + pi*x + 1 = 0'], ['algebra', '100000000000*x^2 + 300000000000*x - 100000000000 = 0'], ['algebra', '1000000007*x^2 + 3000000019*x + 1000000021 = 0'], ['algebra', '(x - sqrt(2))^2*(x - 3) = 0'], ['auto', 'abs(x) + abs(x-3) = sqrt(10)'], ['auto', 'abs(x) + abs(x-2) = 3*sqrt(2)'],
+  // December 2026: the textbook working. Substitution with the du factor
+  // pulled out, and with by parts inside (w); a definite integral's F found
+  // and each bound substituted; sec/csc forms; common bases; the divided
+  // fraction at infinity; A/(x − a) + B/(x − b) set up and solved; an
+  // expansion multiplied out.
+  ['integrals', '∫ x*cos(x^2) dx'], ['integrals', '∫ x^3*e^(-x^2) dx'], ['integrals', '∫ x*ln(x^2+1) dx'],
+  ['integrals', '∫_0^1 x*e^x dx'], ['integrals', '∫_0^2 (3x^2 + 2x) dx'], ['integrals', '∫_0^(π/2) cos(x) dx'], ['integrals', '∫_0^1 x*sqrt(x^2+1) dx'],
+  ['derivatives', 'd/dx sec(x)'], ['derivatives', 'd/dx tan(x)^2'], ['derivatives', 'd/dx x^2*sec(x)'], ['derivatives', 'd/dx sqrt(sin(x))'], ['derivatives', 'd/dx sin(x)^(1/2)'], ['derivatives', 'd/dx csc(x)'],
+  ['algebra', '2^x = 8'], ['algebra', '4^x = 8'], ['algebra', '9^(x+1) = 27'], ['algebra', '2^x = 1/8'], ['algebra', '(1/2)^x = 8'], ['algebra', '3*2^(x+1) - 4 = 20'],
+  ['limits', 'lim x->infinity (3x^2+1)/(2x^2-5)'], ['limits', 'lim x->infinity (x+1)/(x^2+1)'], ['limits', 'lim x->-infinity (x^3+1)/(2-x^2)'], ['limits', 'lim x->infinity (2x^2+1)/(3x-4)'], ['limits', 'lim x->infinity (x^2+1)/x'],
+  ['integrals', '∫ 1/(x^2-1) dx'], ['integrals', '∫ 1/(2x^2-2) dx'], ['integrals', '∫ (x+3)/((x-1)*(x-2)*(x-3)) dx'], ['integrals', '∫ (x+1)/(x^2-1) dx'], ['integrals', '∫ 1/(x^3-x) dx'], ['integrals', '∫ 1/(x^2-2) dx'], ['integrals', '∫ (x^3+1)/(x^2-4) dx'],
+  ['algebra', 'expand (x+1)^2'], ['algebra', 'expand (x+2)*(x-3)'], ['algebra', 'expand (x+2)^3'], ['algebra', 'expand 3*(x+2)'], ['algebra', 'expand (x+1)*(x-1) - (x-2)^2'], ['algebra', 'expand (2x-1)^4'], ['algebra', 'expand (a+b)*c'], ['algebra', 'expand -(x+1)*(x+2)'],
   // November 2026 review, round 2: constants in disguise, critical points
   // outside the domain, restrictions stated first.
   ['functions', 'sin(x)^2+cos(x)^2'], ['functions', 'tan(x)*cot(x)'], ['functions', 'cosh(x)^2-sinh(x)^2'], ['functions', '(x+1)^2-(x-1)^2-4x'], ['functions', 'x/x'],

@@ -65,9 +65,13 @@ test('one exponential with a linear exponent is isolated and logged, exactly', a
     assert.equal((await solveProblem(p, 'algebra')).answer, answer, p);
   }
   assert.match((await solveProblem('e^x = -2', 'algebra')).answer, /^No real solution/);
-  // Each operation undone is shown, then the logarithm.
+  // Each operation undone is shown, then the exponents are compared: 8 is a
+  // power of 2, so no logarithm is needed (December 2026).
   const r = await solvePlain('3*2^(x+1) - 4 = 20', 'algebra');
-  assert.deepEqual(r.steps.slice(1, 4), ['Add 4 to both sides: 3*2^(x + 1) = 24', 'Divide both sides by 3: 2^(x + 1) = 8', 'Take ln of both sides (ln(2^u) = u·ln(2)), then divide by ln(2): x + 1 = 3']);
+  assert.deepEqual(r.steps.slice(1, 5), ['Add 4 to both sides: 3*2^(x + 1) = 24', 'Divide both sides by 3: 2^(x + 1) = 8', 'Write 8 as a power of 2: 8 = 2^3, so 2^(x + 1) = 2^3.', 'Equal powers of the same base have equal exponents: x + 1 = 3']);
+  // Not a power of the base: the logarithm, as before.
+  const logs = await solvePlain('2^x = 10', 'algebra');
+  assert.equal(logs.steps[1], 'Take ln of both sides (ln(2^u) = u·ln(2)), then divide by ln(2): x = ln(10)/ln(2)');
   // A polynomial in e^x still takes the substitution.
   assert.equal((await solveProblem('e^(2x) - 3e^x + 2 = 0', 'algebra')).answer, 'x = 0  or  x = ln(2) (≈ 0.6931)');
 });
