@@ -19,7 +19,11 @@ const IMAGINARY = /(?<![a-z])i(?![a-z])|\di\b/;
 
 // { points, intervals, except } or null for a claim it cannot read.
 export function readAnswer(answer) {
-  const a = String(answer).trim();
+  // The restriction an equation's own expressions impose is stated after
+  // the roots ("x = 7/2, where x ≠ 2", algebra/restrictions.js): set aside
+  // to read the values, as practice mode does. The grid still catches a
+  // root that breaks it. ("…, where α is a zero of …" is not a restriction.)
+  const a = String(answer).trim().replace(/^([a-z] (?:=|≈) .*?),\s+where\s+(?!.*\b(?:is a zero|are zeros) of\b).*$/, '$1');
   if (/^No (?:real )?solution/.test(a)) return { points: [], intervals: [] };
   if (/^All real numbers(?: \(identity| satisfy|$)/.test(a)) return { points: [], intervals: [{ lo: -Infinity, hi: Infinity }] };
   const domain = a.match(/^All real numbers with (.+?) \(identity on its domain\)$/);

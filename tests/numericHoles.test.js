@@ -8,8 +8,8 @@ import { solvePlain } from './helpers/solvePlain.js';
 
 test('a located root where a denominator is 0 is rejected, with the reason', async () => {
   for (const [p, answer, rejected] of [
-    ['abs(x)+abs(x-1)+(x-2)/(x-2)=4', 'x = -1', 'x ≈ 2'],
-    ['abs(x)*(x-3)/(x-3)=3', 'x = -3', 'x ≈ 3'],
+    ['abs(x)+abs(x-1)+(x-2)/(x-2)=4', 'x = -1, where x ≠ 2', 'x ≈ 2'],
+    ['abs(x)*(x-3)/(x-3)=3', 'x = -3, where x ≠ 3', 'x ≈ 3'],
   ]) {
     const r = await solvePlain(p, 'algebra');
     assert.equal(r.status, 'solved', p);

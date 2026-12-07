@@ -52,7 +52,8 @@ test('a rounded root stays rounded when another candidate is rejected', async ()
   assert.match(r.answer, /x ≈ -1\.3028/);
   assert.doesNotMatch(r.answer, /x = -1\.3028/);
   const cubic = await solvePlain('x^3 - 2*x - 3 + (x-1)/(x-1) = 1', 'algebra');
-  assert.equal(cubic.answer, 'x ≈ 1.8933');
+  // The answer carries the equation's own restriction (1.76.2).
+  assert.equal(cubic.answer, 'x ≈ 1.8933, where x ≠ 1');
 });
 
 test('a cubic with an irrational coefficient comes back as decimals, not Cardano', async () => {
@@ -183,15 +184,15 @@ test('roots are checked in the original equation, complex ones too', async () =>
 
 test('a root at a zero of a denominator is rejected on the exact route', async () => {
   for (const [p, answer] of [
-    ['x^2/(x-1-sqrt(2)) = (1+sqrt(2))^2/(x-1-sqrt(2))', /^x ≈ -2\.4142$/],
-    ['(x^2-2)/(x-sqrt(2)) = 0', /^x ≈ -1\.4142$/],
+    ['x^2/(x-1-sqrt(2)) = (1+sqrt(2))^2/(x-1-sqrt(2))', /^x ≈ -2\.4142, where x - 1 - sqrt\(2\) ≠ 0$/],
+    ['(x^2-2)/(x-sqrt(2)) = 0', /^x ≈ -1\.4142, where x - sqrt\(2\) ≠ 0$/],
   ]) {
     const r = await solvePlain(p, 'algebra');
     assert.match(r.answer, answer, `${p} → ${r.answer}`);
     assert.ok(r.steps.some((s) => /undefined/.test(s)), r.steps.join('\n'));
   }
   // A real root beside a denominator stays.
-  assert.equal((await solvePlain('(x^2-4)/(x-3) = 0', 'algebra')).answer, 'x = -2  or  x = 2');
+  assert.equal((await solvePlain('(x^2-4)/(x-3) = 0', 'algebra')).answer, 'x = -2  or  x = 2, where x ≠ 3');
 });
 
 // The pieces of an answer as [re, im], read back from the text shown.
@@ -325,7 +326,7 @@ test('brackets round a whole equation are not part of either side', async () => 
   for (const [p, answer] of [
     ['(x+1)*(x-1) = (x+1)', 'x = -1  or  x = 2'],
     ['(x+1) = (x-1)*2', 'x = 3'],
-    ['(x+1)/(x-1) = (2)', 'x = 3'],
+    ['(x+1)/(x-1) = (2)', 'x = 3, where x ≠ 1'],
   ]) assert.equal((await solvePlain(p, 'auto')).answer, answer, p);
   // An unbalanced bracket is still a typing slip.
   assert.notEqual((await solvePlain('(x^2 = 4', 'auto')).status, 'solved');

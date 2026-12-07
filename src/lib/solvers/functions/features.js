@@ -9,6 +9,7 @@ import {
   formatNumber,
   rewriteReciprocalTrig,
   findUndefinedRegions,
+  STRICT_LOGS,
   realOddRoots,
   piForm,
   neverZeroSide,
@@ -16,9 +17,13 @@ import {
   mark,
 } from '../solverUtils.js';
 import { readPolynomial, allRoots } from '../polynomialRoots.js';
+import { provedLimitAtInfinity } from '../limits/infinity.js';
 
 export const WINDOW = { min: -10, max: 10 };
 export const FINE_STEP = 0.05;
+// Relative size of a difference that is rounding, not change: about 45
+// units in the last place of a double.
+const NOISE = 1e-14;
 const BIG = 1e6;
 
 // A number as a fraction when it is one (1/2, -5/4), else formatted: a
@@ -35,7 +40,7 @@ export function exactNumber(x) {
 
 export function evalAt(func, variable, x) {
   try {
-    const y = math.evaluate(realOddRoots(func), { [variable]: x });
+    const y = math.evaluate(realOddRoots(func), { ...STRICT_LOGS, [variable]: x });
     const n = typeof y === 'number' ? y : Number(y);
     return Number.isFinite(n) ? n : NaN;
   } catch {
@@ -495,9 +500,31 @@ export function findExtrema(func, variable, grid, Algebrite, isPeriodic) {
     const l = evalAt(func, variable, x - 1e-4);
     const r = evalAt(func, variable, x + 1e-4);
     if (!Number.isFinite(l) || !Number.isFinite(r)) return;
+    // Differences at the level of rounding are no evidence of a turn:
+    // sin²(x) + cos²(x) evaluates to 1 ± 2e−16, and those flickers were
+    // reported as six maxima and minima (November 2026 review). The floor
+    // scales with the values compared. It only stops noise being read as a
+    // feature; it decides nothing about the function.
+    // Only for a candidate from the numeric scan: an exact zero of f′ is
+    // classified on its values as before (x⁴ at 0 has neighbours of 1e−16,
+    // below the floor, and its minimum was lost — CodeRabbit on PR #80).
+    const tol = root ? 0 : NOISE * Math.max(1, Math.abs(y), Math.abs(l), Math.abs(r));
     let kind = null;
-    if (y >= l && y >= r && (y > l || y > r)) kind = 'max';
-    if (y <= l && y <= r && (y < l || y < r)) kind = 'min';
+    if (y >= l - tol && y >= r - tol && (y > l + tol || y > r + tol)) kind = 'max';
+    if (y <= l + tol && y <= r + tol && (y < l - tol || y < r - tol)) kind = 'min';
+    // An exact zero of f′ whose neighbouring values are too close to tell
+    // (x⁶ − 1 at 0: they differ by 1e−24): the first-derivative test, the
+    // sign of f′ on either side.
+    if (!kind && root && derivativeStr) {
+      for (const h of [1e-3, 1e-2, 1e-1]) {
+        const sl = evalAt(derivativeStr, variable, x - h);
+        const sr = evalAt(derivativeStr, variable, x + h);
+        if (!Number.isFinite(sl) || !Number.isFinite(sr) || sl === 0 || sr === 0) continue;
+        if (sl < 0 && sr > 0) kind = 'min';
+        else if (sl > 0 && sr < 0) kind = 'max';
+        break;
+      }
+    }
     if (!kind) return; // saddle / not an extremum — do not report
     if (extrema.some((e) => Math.abs(e.x - x) < 1e-5)) return;
     const sx = snap(x);
@@ -532,6 +559,10 @@ export function findExtrema(func, variable, grid, Algebrite, isPeriodic) {
 
   let derivativeStr = null;
   const stationary = [];
+  // Zeros of f′ where f itself is undefined: ln(x² − 9) has f′ = 2x/(x² − 9),
+  // which is 0 at x = 0, but ln(−9) does not exist, so x = 0 is not a
+  // critical point of f (November 2026 review). Kept to be said so.
+  const outsideDomain = [];
   if (Algebrite) {
     try {
       derivativeStr = Algebrite.derivative(toAlgebrite(func), variable).toString();
@@ -546,7 +577,13 @@ export function findExtrema(func, variable, grid, Algebrite, isPeriodic) {
         // (x² − 1)/(x − 1) has f′ = (x − 1)²/(x − 1)², and "1 = 0 at x = 1".
         const slope = evalAt(derivativeStr, variable, r.numeric);
         if (!Number.isFinite(slope) || Math.abs(slope) > 1e-6) continue;
-        if (r.numeric >= WINDOW.min && r.numeric <= WINDOW.max) {
+        if (r.numeric < WINDOW.min || r.numeric > WINDOW.max) continue;
+        // Every candidate is checked against the original function.
+        if (!Number.isFinite(evalAt(func, variable, r.numeric))) {
+          outsideDomain.push(r);
+          continue;
+        }
+        {
           stationary.push(r);
           classify(r.numeric, r);
         }
@@ -560,7 +597,10 @@ export function findExtrema(func, variable, grid, Algebrite, isPeriodic) {
       const s1 = grid[i - 1].y - grid[i - 2].y;
       const s2 = grid[i].y - grid[i - 1].y;
       if (!Number.isFinite(s1) || !Number.isFinite(s2)) continue;
-      if (Math.sign(s1) !== Math.sign(s2) && s1 !== 0) {
+      // A slope at the level of rounding has no sign worth reading.
+      const floor = NOISE * Math.max(1, Math.abs(grid[i - 1].y));
+      if (Math.abs(s1) <= floor || Math.abs(s2) <= floor) continue;
+      if (Math.sign(s1) !== Math.sign(s2)) {
         // Refine the critical point via slope bisection.
         const slope = (x) => (evalAt(func, variable, x + 1e-6) - evalAt(func, variable, x - 1e-6));
         const cp = bisect(slope, grid[i - 2].x, grid[i].x);
@@ -617,7 +657,7 @@ export function findExtrema(func, variable, grid, Algebrite, isPeriodic) {
       if (fac && !/nil|Stop/.test(fac) && /\(/.test(fac)) derivativeFactored = exactForm(fac).replace(/\*/g, '');
     }
   } catch { derivativeFactored = null; }
-  return { extrema: extrema.slice(0, keep).sort((a, b) => a.x - b.x), monotonic, derivative, derivativeFactored, stationary: stationary.slice(0, keep), derivativeNeverZero };
+  return { extrema: extrema.slice(0, keep).sort((a, b) => a.x - b.x), monotonic, derivative, derivativeFactored, stationary: stationary.slice(0, keep), derivativeNeverZero, outsideDomain };
 }
 
 // f(x) at an exact x, by substitution, shown as a textbook writes it (1/e,
@@ -658,20 +698,24 @@ export function findInflections(func, variable, Algebrite) {
   }
 }
 
-export function findHorizontalAsymptote(func, variable) {
-  const settle = (sign) => {
-    const a = evalAt(func, variable, sign * 1e6);
-    const b = evalAt(func, variable, sign * 1e8);
-    if (Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 1e-6 * (1 + Math.abs(b))) {
-      return snap(b);
-    }
-    return null;
+// Horizontal asymptotes, proved (limits/infinity.js) — never read off two
+// samples: sin(πx) is 0 at x = 10⁶ and at 10⁸, and was given the asymptote
+// y = 0 (1.76.4). A side whose limit is not proved finite has none claimed.
+// Returns { asymptote, text }: asymptote is a number (the same both ways),
+// { left, right } or null, as before; text the exact forms (π/2), when known.
+export function findHorizontalAsymptote(func, variable, Algebrite = null) {
+  const side = (sign) => {
+    // Defined far out at all (a refutation, which a sample can give).
+    if (!Number.isFinite(evalAt(func, variable, sign * 1e6))) return null;
+    const r = provedLimitAtInfinity(func, variable, sign, Algebrite);
+    if (!r || r.none || r.inf || !Number.isFinite(r.value)) return null;
+    return { value: snap(r.value), text: r.text ?? null };
   };
-  const right = settle(1);
-  const left = settle(-1);
-  if (right !== null && left !== null && Math.abs(right - left) < 1e-9) return right;
-  if (right !== null || left !== null) return { left, right };
-  return null;
+  const right = side(1);
+  const left = side(-1);
+  if (right && left && Math.abs(right.value - left.value) < 1e-9) return { asymptote: right.value, text: right.text };
+  if (right || left) return { asymptote: { left: left?.value ?? null, right: right?.value ?? null }, text: { left: left?.text ?? null, right: right?.text ?? null } };
+  return { asymptote: null, text: null };
 }
 
 // --- whole-line patterns and proofs (1.64.0) -----------------------------------

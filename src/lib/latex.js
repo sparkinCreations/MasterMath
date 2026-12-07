@@ -25,7 +25,7 @@ const FUNCTIONS = ['arcsin', 'arccos', 'arctan', 'sinh', 'cosh', 'tanh', 'asin',
 
 // Words allowed to appear inside a "math" fragment without making it prose.
 export const MATH_WORDS = new Set([
-  ...FUNCTIONS, 'sqrt', 'abs', 'sgn', 'erf', 'mod', 'lim', 'pi', 'dx', 'dy', 'dt', 'du', 'dv', 'dd',
+  ...FUNCTIONS, 'sqrt', 'abs', 'sgn', 'erf', 'mod', 'floor', 'ceil', 'round', 'sign', 'lim', 'pi', 'dx', 'dy', 'dt', 'du', 'dv', 'dd',
   'or', 'and', 'C', 'DNE', 'e', 'i', 'd', 'f', 'F', 'x', 'y', 't', 'u', 'v', 'n', 'a', 'b', 'c',
 ]);
 
@@ -112,6 +112,9 @@ export function toLatex(ascii) {
   // A denominator with a power stays a slash: 3/2^2 is 3/(2²), and
   // \frac{3}{2}^{2} read as (3/2)² (October 26).
   s = s.replace(/(?<![\w}])(\d+)\/(\d+)(?![\w.^])/g, '\\frac{$1}{$2}');
+  // A minus straight after a slash is a sign: KaTeX sets "/" as an ordinary
+  // symbol, so "10/-2" came out spaced as a subtraction, 10/ − 2 (1.76.5).
+  s = s.replace(/\/\s*-/g, '/{-}');
 
   // log_2(x) (beautify's form of the parser's log(x)/log(2)) → \log_{2}(x);
   // the word-boundary loop below does not see "log" before an underscore.
@@ -126,6 +129,8 @@ export function toLatex(ascii) {
   // The error function has no KaTeX command: upright, as a named operator.
   s = s.replace(/\berf\b/g, '\\operatorname{erf}');
   s = s.replace(/\bsgn\b/g, '\\operatorname{sgn}');
+  // The step functions (1.76.4: limits through them are worked side by side).
+  s = s.replace(/\b(floor|ceil|round|sign|mod)(?=\()/g, '\\operatorname{$1}');
   // A "lim" with no approach written under it (a tip's "lim B^E"): upright.
   s = s.replace(/(?<!\\)\blim\b/g, '\\lim');
 

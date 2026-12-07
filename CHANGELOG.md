@@ -62,6 +62,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   "factored" into itself; surd roots are written `√2`, not `2^(1/2)`.
 - **Definite integral notation doubled the brackets** of a bracketed
   integrand (`∫_0^2 ((3x^2 + 2x)) dx`), and read it as a single table term.
+- **A polynomial times a decaying exponential is proved to go to 0** at
+  infinity (`(x² + 1)·e^(−x²)`, `x⁵·e^(−x³)`): the exponent's leading term
+  decides, exponents added exactly. Since 1.76.4 a limit at infinity is
+  claimed only when proved, and the growth rates read a linear exponent
+  only, so `∫₀^∞ x³·e^(−x²) dx` — the pasted-call example of 1.78.0 — was
+  refused once the two met.
 
 ## [1.78.1] - 2026-12-06
 
@@ -104,6 +110,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.77.0] - 2026-11-11
 
+Includes the fixes first written on this branch as 1.76.1 (every equation
+root checked before it is shown); that number went to another release on
+`main` before this one was merged.
+
 ### Added
 - Roots in a + b√n are worked exactly (`algebra/surdRoots.js`), a nested root
   undone when it has a square root in the field: x² = 3 + 2√2 is x = ±(1 + √2)
@@ -122,10 +132,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (x − π)²(x² + 1) = 0 is x = π with multiplicity 2. The count is proven from
   the derivatives, and two roots that merely round alike are refused, never
   merged.
-
-## [1.76.1] - 2026-11-11
-
-### Fixed
 - Several absolute values with a constant made of roots stay exact:
   |x| + |x − 2| = √5 is x = 1 ± √5/2, worked piece by piece, instead of
   x ≈ −0.118 or x ≈ 2.118 from the numeric search. Piece equations show √10
@@ -171,6 +177,233 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The check in the steps writes ≈ beside a rounded root, not =, as the answer
   already did: "x ≈ -3.9694 gives (2/3)^x = 5".
+
+## [1.76.5] - 2026-11-19
+
+### Fixed
+- The Auto-degrees tip at 0 said "in radians, cos(0) is a different number";
+  0 is the one bare angle where degrees and radians agree, so the tip now
+  says the unit makes no difference here and shows one where it does
+  (cos(60°) = 1/2, cos(60) ≈ −0.952).
+- A minus straight after a slash was typeset as a subtraction: "10/−2"
+  showed as 10/ − 2 in steps, tips and the input preview. It is now a sign.
+
+### Changed
+- A division's tip and common mistakes are worked on the numbers typed:
+  12/18 cancels the common factor 6 to 2/3, a repeating decimal (0.6666…),
+  and the mistakes name 12 ÷ 18 and taking the cut-off 0.6666 as exact.
+  They always used 100/8 = 25/2 and 12.5. Decimals are cleared first
+  (2.5/0.5 = 25/5 = 5), a whole quotient is checked by multiplying back
+  with its signs (−10/2 = −5: −5 × 2 = −10), 0/5 is 0, and the decimal is
+  worked by long division on the integers, never read off a double.
+- JSON exports (history and a single solution) add `topicLabel`, the name
+  the page shows ("Arithmetic"), beside the stored `topic` ("other").
+
+## [1.76.4] - 2026-11-16
+
+### Fixed
+A property is proved or not claimed: samples may refute a claim, never
+establish one. Three paths decided convergence, an asymptote or an identity
+from a handful of samples, and each could be fooled.
+- An improper integral of an oscillation with a whole-number period was
+  given a value: ∫₀^∞ cos(πx) dx "= 0", ∫₁^∞ sin(2πx) dx "≈ 0". Its
+  antiderivative, sin(πt)/π, is 0 at every power of ten the limit was
+  sampled at. It diverges, and the steps now say why: the periodic part
+  repeats and is not constant, so F keeps oscillating.
+- sin(πx) had the "horizontal asymptote y = 0" and cos(2πx) "y = 1", read
+  off two samples at x = 10⁶ and 10⁸. Asymptotes are now proved or not
+  claimed; the true ones (1/x, e^(−x²), sin(x)/x, the logistic curve,
+  arctan) are kept, and arctan's are exact: y = π/2 (≈ 1.5708).
+- A trig simplification was taken when it agreed with the input at seven
+  sample points: 2·sin(x)·cos(x) + 0.0000001·x was "sin(2x)",
+  cos²(x) + sin²(x) + 0.0000001·sin(x) was "1 (for sin(2x) ≠ 0)". A
+  simplification is now taken only when proved; otherwise the expression is
+  left as typed and the steps say no simpler form could be proved.
+- Cancelling logarithms at ∞ is proved, not rounded: every exponent and
+  root inside must be a whole number or a fraction over a power of two
+  (x², √x, x^(3/4)), with the products of numerators and of denominators
+  at most 2²⁰, and coefficients whole-number literals (a division only by
+  a power of two, no arithmetic between constants, sizes multiplying to at
+  most 2⁴⁰), so a double computes
+  the leading power with no rounding at all; anything else (a cube root, a
+  tower of powers, ((1 + 10⁻¹⁶) − 1)·x²) is not cancelled on. ln(x^(1 + 10⁻¹⁶) + 1) − ln(x + 1) and
+  ln(x·x^(1/10¹⁶) + 1) − ln(x + 1), which → ∞, were given the horizontal
+  asymptote y = 0 (a double rounds that power to 1). A squeeze-theorem limit that is not a whole number is
+  shown with ≈ (1/3 + e^(−x)·sin(x) → ≈ 0.3333), not as an exact "= 0.3333".
+- A limit at ∞ with a periodic term the proof cannot settle (10⁻¹²·sin(x),
+  too small to tell from a constant) is refused, not estimated "≈ 1" from
+  samples; a bounded periodic term added to a rest that → ±∞ is proved
+  (x + sin(x) → ∞; it was an estimate, and refused on 1.76.3). A number with
+  more than 15 significant digits is never used to prove a limit at ∞, and
+  a step-function limit at a typed point that is not exactly the number
+  computed with (1.0000000000000001) is refused.
+- A growth rate or a log's leading coefficient that overflows a double
+  (ln((2x)^1024 + 1) − 1024·ln(x + 1) read as ln(2^1024) = ∞) proves
+  nothing; the inside of a step function is placed against its jumps from
+  its exact value (10¹⁴ + 1/100 − 10¹⁴ cancels badly in decimals); and a
+  periodic part inside a product, (1 + 1/x)·(1 + 10⁻¹²·sin(x)), is refused
+  like a periodic term.
+- Growth rates no longer drop a coefficient for being small: only a sum
+  within the rounding error of its own terms counts as cancelled, so
+  10⁻¹²·sin(x²) is not squeezed to 0 and 10¹³x − (10¹³ − 1)x is x; a sum
+  that overflows proves nothing. Step-function limits keep a small
+  remainder of mod (mod(x + 1/1024, 2⁴⁴) at 0 is 1/1024), take the modulus
+  only from its exact value, work at a point given by a constant (floor(x)
+  at π is 3; floor(x/π) at π does not exist), and a one-sided limit needs
+  only its own side (√⌊x⌋ at 0⁺ is 0).
+- An identity is named by what the input is, not by where it lands:
+  tan(x)·cot(x) = 1 is the reciprocal identity cot(θ) = 1/tan(θ), not "the
+  Pythagorean identity"; sec²(x) − tan²(x) = 1 is 1 + tan²(θ) = sec²(θ).
+  Its tip and mistakes are the reciprocal ones (cot is 1/tan, not arctan),
+  not the Pythagorean tip and the double-angle warning.
+- lim (1 + 10⁻⁷·sin(x)) as x → ∞ was estimated "≈ 1" from samples; it does
+  not exist, proved from its periodic part. lim sin(πx) and lim tan(x) as
+  x → ∞, which were "could not be determined", are proved not to exist the
+  same way, and lim e^(−x)·sin(x) is 0 by the squeeze theorem, not "≈ 0".
+- A limit through a step function was "found" by substituting the point,
+  which proves a limit only where the function is continuous:
+  lim x→0 floor(x) was "= 0" and lim x→0 sign(x)² "= 0". Each side is now
+  worked on its own (`limits/steps.js`): floor and ceil jump at the
+  integers, round at the half-integers, sign at 0, mod(u, m) at the
+  multiples of m; at a jump the sign of the inside's derivative says which
+  side it comes from. floor(x) at 0 does not exist (−1 and 0); sign(x)² at 0
+  is 1. Where that does not settle it (⌊x²⌋ at 0, whose inside is flat
+  there) or what is left is not continuous (floor(x)/x), the limit is
+  refused, not guessed. One-sided limits through a step function are
+  proved too (floor(x) as x → 0⁻ is −1), no longer estimated, and exact:
+  floor(x) + √2 as x → 0⁺ is √2 (≈ 1.4142); a side whose exact value is
+  not found is shown with ≈, never as a bare decimal. A number written in
+  exponent form (mathjs writes 0.0001 as 1e-4) is a number, not the constant
+  e (floor(x) + 0.0001 as x → 0⁺ is 1/10000), and x % 2 is mod(x, 2), worked
+  the same way (at x = 2 it does not exist; it was "= 0"). Nothing in this route is
+  decided by a sample or a tolerance: being on a jump and two sides being
+  equal are proved exactly (10¹² + ⌊x⌋ at 0 has sides 10¹² − 1 and 10¹²;
+  ⌊x + 10⁻¹³⌋ at 0 is refused. A typed point is read exactly from its
+  digits, in parentheses or arithmetic too; one that is precision-sensitive
+  near a jump, such as 10⁻¹⁶ or (0.99999999999999999), is conservatively
+  refused, because converting it to a floating-point number may not
+  preserve the exact typed value a proof needs (10⁻¹⁶ was taken as the
+  jump at 0, "does not exist"). So is a number in the function with more
+  than 15 significant digits, ⌊x + 0.99999999999999999⌋, rather than worked
+  rounded), and continuity is read off the expression
+  (a denominator not 0, a logarithm's or root's argument positive, tan away
+  from its poles), so ⌊x⌋ + arctan(1/x) at 0⁻ is refused where a sampled
+  check passed it.
+- floor, ceil, round and sign are typeset upright, as named functions.
+
+### Changed
+- An equation that divides by zero gets its common mistake worked on the
+  equation typed: (x + 1)/0 = 2x "turns into x + 1 = 0", 3 = 5/(2 − 2)
+  "into 0 = 5" (it was always x/0 = 1 → x = 0).
+- Tests guard coverage as well as safety: `tests/stepLimitsCoverage.test.js`
+  holds textbook limits that must stay solved with their answers (a
+  refusal fails, so floor(x) at π going from 3 to refused would be caught),
+  and a seeded family of 120 step-function limits checked against a
+  one-sided oracle (main gets 78 of them wrong; this release none, with at
+  most 2% refused). Both lists are in the golden comparison.
+- `limits/infinity.js`: one limit at ±∞, proved or null, shared by the
+  improper integrals, the horizontal asymptotes and the limits solver —
+  growth rates, the limit laws (now also erf and tanh → ±1, and a value
+  with no exact text), and a periodic part beside a part that settles or
+  grows (the squeeze theorem for a decaying factor times a bounded one).
+  The improper integrals and asymptotes no longer keep their own sampling.
+  A sum of logarithms of polynomials (a partial-fraction antiderivative,
+  ½ln|t − 1| − ½ln|t + 1|) is read through each leading term — the ln(t)
+  parts cancelling only when their coefficients sum to exactly 0 — so
+  ∫₂^∞ 1/(x² − 1) dx = ½ln(3) and ∫₀^∞ 1/(x⁴ + 1) dx = π/(2√2) stay proved;
+  a leading coefficient that is irrational (√2·x + 1) no longer stops the
+  limit laws.
+- The corpus harness reports two rates: safety (correct or honestly
+  refused: no confidently wrong answer) and solved (correct only). A
+  refusal counts toward the first, never the second; a row whose right
+  answer is a refusal counts as refused, and "No solution" is a claim,
+  graded like any other (it was counted as a refusal). A refusal is read
+  from the answer's status before its text, so "No solution was found, but
+  this solver cannot show there is none" is never a match for "No
+  solution". On this corpus:
+  safety 100%, solved 90.3%, 0 wrong.
+
+## [1.76.3] - 2026-11-16
+
+### Fixed
+- A constant's graph is flat on every path, not only under Functions:
+  sin²(x) + cos²(x) under Auto-detect (solved as Trigonometry) still drew
+  spikes. The graph's y-axis now reads a spread that is only rounding
+  (under 10⁻¹² of the values) as a flat line and shows it as y ± 1
+  (`robustYWindow` in `graphSampling.js`). A proved trig identity is drawn
+  from its simplified form, keeping the original's gaps: sec²(x) − tan²(x)
+  subtracts two huge numbers near its poles, and that rounding (1 − 2e−5)
+  was more than the axis could call noise.
+- tan(x)·cot(x) simplifies to 1 for sin(2x) ≠ 0 (x ≠ nπ/2); the answer said
+  "for cos(x) ≠ 0", though cot(x) is undefined where sin(x) = 0 too. The
+  points a simplification loses are read off one by one and stated as they
+  are, never as a wider set: one lost point of a pair was reported as the
+  whole pair.
+
+## [1.76.2] - 2026-11-16
+
+### Fixed
+- A constant function's graph is the flat line it is. sin²(x) + cos²(x)
+  under Functions was drawn as spikes: the graph re-sampled the expression,
+  which evaluates to 1 ± 2e−16, and the auto-fitted y-axis zoomed into that
+  rounding. The graph is now drawn at exactly c wherever the function is
+  defined, and keeps its gaps (ln(x) − ln(x) only for x > 0).
+- A horizontal line is drawn at all. The curve's colour gradient was sized
+  to the line's own bounding box, which has no height for a horizontal
+  line, and SVG then draws nothing: f(x) = 5 under Functions showed only its
+  y-intercept dot. The gradient now spans the chart.
+
+## [1.76.1] - 2026-11-16
+
+### Fixed
+- A constant function written so it does not look it is proved constant:
+  sin²(x) + cos²(x), tan(x)·cot(x), sec²(x) − tan²(x), cosh²(x) − sinh²(x),
+  (x² − 1)/(x − 1) − x. The analysis searched them numerically for turning
+  points, and rounding (1 ± 2e−16) was reported as six maxima and minima
+  beside "f′(x) = 0"; (x + 1)² − (x − 1)² − 4x, which is 0, was given six
+  x-intercepts. Values only propose the constant; Algebrite (with tan, cot,
+  sec, csc in sin and cos) or the exact trig prover proves it, else the
+  function goes to the general analysis. The answer says every point is a
+  non-strict local maximum and minimum, with no isolated turning points,
+  and keeps the original domain: tan(x)·cot(x) is 1 for x ≠ nπ/2
+  (`functions/constant.js`).
+- A zero of f′ where the function is undefined is not a critical point:
+  ln(x² − 9) at x = 0, √x/(x − 1) at x = −1. The steps said "f′ is 0 but
+  does not change sign: the graph flattens and carries on" there, and then
+  "no zero of f′ was found". Every candidate is now checked against the
+  original function, and the step says why it is rejected.
+- e^(ln x) has the domain x > 0. Floating point evaluates e^(ln 0) as
+  e^(−∞) = 0, so x = 0 read as defined, with a y-intercept and an
+  x-intercept at the origin. Logarithms are undefined at and below 0 in
+  every evaluation that decides a domain.
+- A domain with a gap reads as a textbook writes it: x < −3 or x > 3 (was
+  "not −3 ≤ x ≤ 3").
+- ln((x + 1)³) = 3 was "No solution", with "Cannot read properties of null"
+  shown as a value of x: the logarithm of a power of a linear expression is
+  now solved exactly, x = e − 1, and a JavaScript failure's message is
+  never shown as a step or an answer.
+- A piecewise function in braces is refused for what it is ("Piecewise
+  functions are not supported yet"), not with a hint about grouping.
+- A very flat turning point at an exact zero of f′ is classified by the
+  first-derivative test: x⁶ − 1 has its minimum at (0, −1) (it was not
+  listed), as x⁴ has its minimum at 0.
+- A domain that joins a union to another condition is grouped:
+  (x < −3 or x > 3) and x ≠ −4.
+
+### Changed
+- Rational and logarithmic equations state their restriction first and
+  keep it with the answer: (x + 1)/(x − 2) = 3 is x = 7/2, where x ≠ 2;
+  log₂(x − 1) = 3 is x = 9, where x > 1; ln(x) + ln(x − 2) = ln(3) is x = 3,
+  where x > 2 (`algebra/restrictions.js`). A denominator proved never 0
+  excludes nothing; an irrational excluded value stays exact (x ≠ −√2, √2).
+  A constant function's domain is read off the expression the same way,
+  never off the ±10 window: ln(100 − x) − ln(100 − x) is 0 for x < 100. A
+  negative power is a denominator ((x − 2)^(−1) = 3 is x = 7/3, where
+  x ≠ 2; x^(−2)·x² is 1 for x ≠ 0), and an even root's power needs a base
+  ≥ 0. An exact root or edge is claimed only from coefficients read
+  exactly, never through floating point, which rounds 1 + 1/10^20 to 1:
+  one with a named constant (e·x + 1) is located with ≈. Practice mode and the corpus
+  grader set the restriction aside to read the values.
 
 ## [1.76.0] - 2026-11-10
 

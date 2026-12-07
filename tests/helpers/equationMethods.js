@@ -224,6 +224,7 @@ export const EXEMPT = {
   'radicals.js': { why: 'radical form and the quadratic derivation shown in steps', tests: ['tests/reviewTwo.test.js'] },
   'expressions.js': { why: 'simplify, expand and factor: no equation to compare against a scan', tests: ['tests/regressions.test.js', 'tests/constantsSweep2.test.js'] },
   'twoVariables.js': { why: 'answers are expressions in another letter, which a grid in x cannot check', tests: ['tests/variableChoice.test.js', 'tests/tidyRelations.test.js'] },
+  'restrictions.js': { why: 'states the values an equation excludes; it finds no roots', tests: ['tests/round2Review.test.js', 'tests/logEquations.test.js'] },
   'undoOuter.js': { why: 'answers carry letter constants, which a grid in x cannot check', tests: ['tests/constantsSweep.test.js', 'tests/constantsSweep2.test.js'] },
 };
 

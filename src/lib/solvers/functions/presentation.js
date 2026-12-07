@@ -106,8 +106,21 @@ export function buildSteps(func, variable, f) {
     if (f.derivative) {
       const d = mark(`${fPrime} = ${f.derivative}`);
       const stationaryXs = f.extrema.filter((e) => e.origin === 'stationary');
-      if (f.stationary.length > 0) {
+      // A zero of f′ where f is undefined is no critical point: said, with
+      // the reason, so the student sees the check (ln(x² − 9) at x = 0).
+      const outside = f.outsideDomain || [];
+      const shownX = (r) => (r.display.length > 24 ? `≈ ${formatNumber(r.numeric)}` : r.display);
+      const rejectOutside = () => {
+        if (!outside.length) return;
+        const list = outside.map((r) => mark(`${variable} = ${shownX(r)}`).replace(/= ≈/, '≈')).join(' and ');
+        steps.push(`${list} ${outside.length > 1 ? 'are' : 'is'} not in the domain (${mark('f')} is undefined there), so ${outside.length > 1 ? 'they are' : 'it is'} not a critical point of ${mark('f')}: every candidate from ${mark(`${fPrime} = 0`)} must be a point where ${mark('f')} exists.`);
+      };
+      if (f.stationary.length === 0 && outside.length > 0 && stationaryXs.length === 0) {
+        steps.push(`Differentiate: ${d}. ${mark(`${fPrime} = 0`)} gives ${mark(`${variable} = ${outside.map(shownX).join(', ')}`)}.`);
+        rejectOutside();
+      } else if (f.stationary.length > 0) {
         steps.push(`Differentiate: ${d}. Set ${mark(`${fPrime} = 0`)}: ${mark(`${f.derivative} = 0`)} at ${mark(`${variable} = ${f.stationary.map((r) => r.display).join(', ')}`)}.`);
+        rejectOutside();
         const saddles = f.stationary.filter((r) => !f.extrema.some((e) => Math.abs(e.x - r.numeric) < 1e-6));
         if (saddles.length > 0) {
           steps.push(`At ${mark(`${variable} = ${saddles.map((r) => r.display).join(', ')}`)} ${mark(fPrime)} is 0 but does not change sign, so there is no extremum there: the graph flattens and carries on.`);
@@ -141,7 +154,7 @@ export function buildSteps(func, variable, f) {
     } else if (f.monotonic) {
       steps.push(`No local extrema — the function is strictly ${f.monotonic} across the window.`);
     } else if (f.endpointExtrema.length === 0 && !f.isPeriodic) {
-      steps.push(`No local extrema found in the analyzed window${f.derivative ? ` (no zero of ${mark(fPrime)} was found there)` : ''}.`);
+      steps.push(`No local extrema found in the analyzed window${f.derivative ? ` (no zero of ${mark(fPrime)} ${(f.outsideDomain || []).length ? 'inside the domain ' : ''}was found there)` : ''}.`);
     }
     // Endpoint extrema are reported in their own words: they are where the
     // function starts or stops, not two-sided local extrema.
@@ -166,12 +179,15 @@ export function buildSteps(func, variable, f) {
   if (f.verticalAsymptotes.length > 0) {
     steps.push(`Vertical asymptote${f.verticalAsymptotes.length > 1 ? 's' : ''}: ${mark(f.verticalAsymptotes.map((a) => `${variable} = ${formatNumber(a)}`).join(', '))} — the function blows up there.`);
   }
+  // Exact first: y = π/2 (≈ 1.5708), not 1.5708 (1.76.4).
+  const ha = (y, text) => (text && text !== formatNumber(y) ? `${text} (≈ ${formatNumber(y)})` : formatNumber(y));
+  const haText = f.horizontalAsymptoteText ?? null;
   if (f.horizontalAsymptote !== null && typeof f.horizontalAsymptote === 'number') {
-    steps.push(`Horizontal asymptote: ${mark(`y = ${formatNumber(f.horizontalAsymptote)}`)} as ${mark(`${variable} → ±∞`)}.`);
+    steps.push(`Horizontal asymptote: ${mark(`y = ${ha(f.horizontalAsymptote, typeof haText === 'string' ? haText : null)}`)} as ${mark(`${variable} → ±∞`)}.`);
   } else if (f.horizontalAsymptote && typeof f.horizontalAsymptote === 'object') {
     // One side only: eˣ − 2 levels off at −2 as x → −∞ (it was left out).
-    for (const [side, y] of [['−∞', f.horizontalAsymptote.left], ['∞', f.horizontalAsymptote.right]]) {
-      if (y !== null && y !== undefined) steps.push(`Horizontal asymptote: ${mark(`y = ${formatNumber(y)}`)} as ${mark(`${variable} → ${side}`)} only.`);
+    for (const [side, y, t] of [['−∞', f.horizontalAsymptote.left, haText?.left], ['∞', f.horizontalAsymptote.right, haText?.right]]) {
+      if (y !== null && y !== undefined) steps.push(`Horizontal asymptote: ${mark(`y = ${ha(y, t)}`)} as ${mark(`${variable} → ${side}`)} only.`);
     }
   }
 
@@ -220,7 +236,10 @@ function formatDomain(domain, variable, extraPoints = []) {
     return `only isolated points (such as ${variable} = ${examples}) — no interval of real numbers`;
   }
   const note = isolated.length ? ` (plus isolated points such as ${variable} = ${examples})` : '';
-  return parts.join(' and ') + note;
+  // A union with another condition after it is grouped: (x < −3 or x > 3)
+  // and x ≠ −4, which "x < −3 or x > 3 and x ≠ −4" does not say.
+  const grouped = parts.length > 1 ? parts.map((t) => (/ or /.test(t) ? `(${t})` : t)) : parts;
+  return grouped.join(' and ') + note;
 }
 
 // Each condition of a domain marked on its own, the words between them left
@@ -232,7 +251,14 @@ function markDomain(text) {
   const only = t.match(/^only isolated points \(such as (.+)\) — (.+)$/);
   if (only) return `only isolated points (such as ${mark(only[1])}) — ${only[2]}`;
   const [main, note] = t.split(/ (?=\(plus isolated points such as )/);
-  const marked = main.split(' and ').map((c) => (/^not /.test(c) ? `not ${mark(c.slice(4))}` : mark(c))).join(' and ');
+  // Each condition its own math run; a grouping bracket stays outside it.
+  const one = (c) => {
+    const open = c.startsWith('(') ? '(' : '';
+    const close = c.endsWith(')') && (c.match(/\(/g) || []).length < (c.match(/\)/g) || []).length + (open ? 1 : 0) ? ')' : '';
+    const core = c.slice(open.length, c.length - close.length);
+    return `${open}${/^not /.test(core) ? `not ${mark(core.slice(4))}` : mark(core)}${close}`;
+  };
+  const marked = main.split(/ (and|or) /).map((c, i) => (i % 2 ? c : one(c))).join(' ');
   return note ? `${marked} ${note.replace(/such as (.+)\)$/, (m, v) => `such as ${mark(v)})`)}` : marked;
 }
 
@@ -329,10 +355,12 @@ export function summarizeAnalysis(func, variable, f) {
   for (const h of f.holes) parts.push(`hole at (${formatNumber(h.x)}, ${h.yText ?? formatNumber(h.y)})`);
   if (asymptotePattern) parts.push(`vertical asymptotes at ${asymptotePattern}`);
   else if (f.verticalAsymptotes.length > 0) parts.push(`vertical asymptote${f.verticalAsymptotes.length > 1 ? 's' : ''} ${f.verticalAsymptotes.map((a) => `${variable} = ${formatNumber(a)}`).join(', ')}`);
-  if (typeof f.horizontalAsymptote === 'number') parts.push(`horizontal asymptote y = ${formatNumber(f.horizontalAsymptote)}`);
+  const haShown = (y, text) => (text && text !== formatNumber(y) ? `${text} (≈ ${formatNumber(y)})` : formatNumber(y));
+  const haT = f.horizontalAsymptoteText ?? null;
+  if (typeof f.horizontalAsymptote === 'number') parts.push(`horizontal asymptote y = ${haShown(f.horizontalAsymptote, typeof haT === 'string' ? haT : null)}`);
   else if (f.horizontalAsymptote && typeof f.horizontalAsymptote === 'object') {
-    if (f.horizontalAsymptote.left != null) parts.push(`horizontal asymptote y = ${formatNumber(f.horizontalAsymptote.left)} as ${variable} → −∞`);
-    if (f.horizontalAsymptote.right != null) parts.push(`horizontal asymptote y = ${formatNumber(f.horizontalAsymptote.right)} as ${variable} → ∞`);
+    if (f.horizontalAsymptote.left != null) parts.push(`horizontal asymptote y = ${haShown(f.horizontalAsymptote.left, haT?.left)} as ${variable} → −∞`);
+    if (f.horizontalAsymptote.right != null) parts.push(`horizontal asymptote y = ${haShown(f.horizontalAsymptote.right, haT?.right)} as ${variable} → ∞`);
   }
   if (f.slant) parts.push(`slant asymptote y = ${f.slant.line}`);
   if (f.inflections.length > 0) parts.push(`inflection at ${variable} = ${f.inflections.map((i) => i.display).join(', ')}`);

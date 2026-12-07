@@ -177,3 +177,20 @@ test('x times a root of a quadratic is a u-substitution, not a triangle', async 
   // A differential that is a sum keeps its brackets.
   assert.ok((await stepsOf('∫ (2x+1)*sqrt(x^2+x) dx', 'integrals')).some((s) => s.startsWith('Let u = x^2 + x. Then du = (2x + 1) dx — ')));
 });
+
+test('a polynomial times a decaying exponential is proved to go to 0', async () => {
+  // main (1.76.4) claims a limit at infinity only when it is proved; the
+  // growth rates read a linear exponent, so F = -1/2*(x^2 + 1)*e^(-x^2) was
+  // unproved and this integral, the example of 1.78.0, was refused.
+  const { provedLimitAtInfinity } = await import('../src/lib/solvers/limits/infinity.js');
+  assert.deepEqual(provedLimitAtInfinity('-1/2*e^(-x^2)*(x^2 + 1)', 'x', 1), { value: 0, how: 'growth' });
+  assert.deepEqual(provedLimitAtInfinity('x^5*e^(-x^3)', 'x', 1), { value: 0, how: 'growth' });
+  assert.deepEqual(provedLimitAtInfinity('x/e^(x^2)', 'x', 1), { value: 0, how: 'growth' });
+  // Not a decay: the exponents cancel, or the exponent runs the other way.
+  assert.equal(provedLimitAtInfinity('e^(x^2)*e^(-x^2)*x', 'x', 1), null);
+  assert.equal(provedLimitAtInfinity('x^5*e^(-x^3)', 'x', -1), null);
+  assert.equal(provedLimitAtInfinity('e^(x^2)/x', 'x', 1), null);
+  const r = await solvePlain('∫_0^∞ x^3*e^(-x^2) dx', 'integrals');
+  assert.equal(r.status, 'solved');
+  assert.equal(r.answer, '∫_0^∞ (x^3*e^(-x^2)) dx = 1/2 (= 0.5)');
+});
