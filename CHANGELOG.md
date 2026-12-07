@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.82.0] - 2026-12-07
+
+### Added
+- **"What's new"** in the footer and in Settings → About: a link to this
+  changelog on GitHub, in a new tab. A link and not a page: the changelog is
+  hundreds of kilobytes, and none of it is in the bundle
+  (`lib/projectLinks.js`).
+
+### Changed
+- The Privacy Policy's "Links to other websites" names the project's own
+  links too (GitHub, sparkincreations.com): ordinary links, nothing sent
+  unless clicked.
+
 ## [1.81.0] - 2026-12-07
 
 ### Added

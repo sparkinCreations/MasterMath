@@ -458,7 +458,9 @@ the worker load.
   links are plain links (new tab, `rel="noopener noreferrer"`) to the sites in
   `learnMore.js` and `guidance.js`; the app sends them nothing of the user's,
   but a click is an ordinary visit (they see the IP and browser), and the
-  Privacy Policy says so.
+  Privacy Policy says so. The same holds for the project's own links
+  (`lib/projectLinks.js`: "What's new" in the footer and Settings opens
+  `CHANGELOG.md` on GitHub; the changelog is never bundled).
 - `npm audit --omit=dev` runs in CI and must stay clean.
 - `/assets/*` is served `max-age=31536000, immutable` (hashed names); nothing
   else gets a Cache-Control rule, so `sw.js` and the shell always revalidate
