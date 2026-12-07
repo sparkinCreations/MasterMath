@@ -41,7 +41,7 @@ test('solveDerivative shows worked, term-by-term steps', async () => {
   const result = await solveDerivative('x^2 + 3*x');
   assert.match(result.answer.replace(/\s+/g, ''), /f'\(x\)=2x\+3/);
   // The intermediate derivative of each term is shown, not just the final answer.
-  assert.ok(result.steps.some((step) => /d\/dx\(x\^2\)\s*=\s*2x/.test(step)));
+  assert.ok(result.steps.some((step) => /d\/dx\(x\^2\) = 2·x\^\(2 − 1\) = 2x/.test(plain({ steps: [step] }).steps[0])), result.steps.join(' | '));
   assert.ok(result.graph?.points?.length > 0);
   assert.ok(result.graph?.secondaryPoints?.length > 0);
 });
@@ -51,7 +51,7 @@ test('solveIntegral shows worked steps and the constant of integration', async (
   assert.match(result.answer, /\+ C$/);
   assert.ok(result.steps.some((step) => step.includes('constant of integration')));
   // Each term is integrated on its own line.
-  assert.ok(result.steps.some((step) => /∫\(2x\)\s*d?x?\s*=\s*x\^2/.test(step)));
+  assert.ok(result.steps.some((step) => /∫\(2x\) dx = 2·x\^\(1 \+ 1\)\/\(1 \+ 1\) = x\^2/.test(plain({ steps: [step] }).steps[0])), result.steps.join(' | '));
   assert.ok(result.graph?.secondaryPoints?.length > 0);
 });
 

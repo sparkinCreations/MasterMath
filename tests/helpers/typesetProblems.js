@@ -202,6 +202,14 @@ export const CONVERTED = [
   ['limits', 'lim x->infinity (3x^2+1)/(2x^2-5)'], ['limits', 'lim x->infinity (x+1)/(x^2+1)'], ['limits', 'lim x->-infinity (x^3+1)/(2-x^2)'], ['limits', 'lim x->infinity (2x^2+1)/(3x-4)'], ['limits', 'lim x->infinity (x^2+1)/x'],
   ['integrals', '∫ 1/(x^2-1) dx'], ['integrals', '∫ 1/(2x^2-2) dx'], ['integrals', '∫ (x+3)/((x-1)*(x-2)*(x-3)) dx'], ['integrals', '∫ (x+1)/(x^2-1) dx'], ['integrals', '∫ 1/(x^3-x) dx'], ['integrals', '∫ 1/(x^2-2) dx'], ['integrals', '∫ (x^3+1)/(x^2-4) dx'],
   ['algebra', 'expand (x+1)^2'], ['algebra', 'expand (x+2)*(x-3)'], ['algebra', 'expand (x+2)^3'], ['algebra', 'expand 3*(x+2)'], ['algebra', 'expand (x+1)*(x-1) - (x-2)^2'], ['algebra', 'expand (2x-1)^4'], ['algebra', 'expand (a+b)*c'], ['algebra', 'expand -(x+1)*(x+2)'],
+  // December 2026, second batch: the power rule with its n; an odd power of
+  // x times a power of a·x² + b by u = a·x² + b; by parts with a table dv;
+  // an improper integral's antiderivative worked.
+  ['integrals', '∫ 3x^2 dx'], ['integrals', '∫ 1/x^3 dx'], ['integrals', '∫ sqrt(x) dx'], ['integrals', '∫ 2/(3x^2) dx'], ['integrals', '∫ x^3 + 4x^2 - x dx'], ['integrals', '∫ x*sqrt(x) dx'],
+  ['derivatives', 'd/dx 3x^4 - 2x + 1'], ['derivatives', 'd/dx sqrt(x)'], ['derivatives', 'd/dx 1/x^3'], ['derivatives', 'd/dx 2x^3/5'], ['derivatives', 'd/dx x^(2/3)'], ['derivatives', 'd/dx -x^5'],
+  ['integrals', '∫ x^3*sqrt(x^2+1) dx'], ['integrals', '∫ x^3/sqrt(x^2+1) dx'], ['integrals', '∫ x^5*sqrt(1-x^2) dx'], ['integrals', '∫ x^3*(x^2+1)^5 dx'], ['integrals', '∫ (x^3+x)*(2x^2-3)^(1/3) dx'], ['integrals', '∫ 2x^3/(3*sqrt(9-4x^2)) dx'], ['integrals', '∫ x^3*sqrt(4-x^2/2) dx'],
+  ['integrals', '∫ x*sec(x)^2 dx'], ['integrals', '∫ x*csc(x)^2 dx'], ['integrals', '∫ x*sec(x)*tan(x) dx'], ['integrals', '∫ x*csc(x)*cot(x) dx'], ['integrals', '∫ (2x+1)*sec(3x)^2 dx'], ['integrals', '∫ -x/sin(x/2)^2 dx'], ['integrals', '∫ (1-x)*sec(x)*tan(x) dx'], ['integrals', '∫_0^1 x*sec(x)^2 dx'],
+  ['integrals', '∫_0^∞ x*e^(-x) dx'], ['integrals', '∫_0^∞ x^3*e^(-x^2) dx'], ['integrals', '∫_0^1 ln(x) dx'], ['integrals', '∫_2^∞ 1/(x^2-1) dx'], ['integrals', '∫_-∞^∞ 1/(x^2+1) dx'], ['integrals', '∫_0^1 x/sqrt(1-x^2) dx'], ['integrals', '∫_-1^1 1/x^2 dx'], ['integrals', '∫_-1^8 1/x^(1/3) dx'],
   // November 2026 review, round 2: constants in disguise, critical points
   // outside the domain, restrictions stated first.
   ['functions', 'sin(x)^2+cos(x)^2'], ['functions', 'tan(x)*cot(x)'], ['functions', 'cosh(x)^2-sinh(x)^2'], ['functions', '(x+1)^2-(x-1)^2-4x'], ['functions', 'x/x'],

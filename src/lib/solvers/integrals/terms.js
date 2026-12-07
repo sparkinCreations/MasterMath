@@ -12,6 +12,7 @@ import {
   isUnevaluatedOperator,
   lnify,
   mark,
+  monomialPower,
 } from '../solverUtils.js';
 import { integrateByParts, needsByParts } from '../byPartsSolver.js';
 import {
@@ -26,8 +27,10 @@ import {
 } from '../trigSubstitutionSolver.js';
 import { integrateTrigPower } from '../trigPowerSolver.js';
 import { integrateLinearPower, integratePolynomialTimesLinearPower } from './linearPower.js';
+import { integrateOddPolynomialTimesQuadraticPower } from './quadraticPower.js';
+import { integrateByPartsWithTableDerivative } from './tableParts.js';
 import { integrateBySurdPartialFractions } from '../surdPartialFractions.js';
-import { positiveArgumentNote, safeRunLocal, polishLogArguments, simplifyRun } from './display.js';
+import { positiveArgumentNote, safeRunLocal, polishLogArguments, simplifyRun, dropBarsOnIntegrandLogs } from './display.js';
 import {
   integrateInverseTrig,
   isLogDerivativeShape,
@@ -84,12 +87,50 @@ async function substitutionWalkthrough(term, variable, Algebrite) {
  * everything else is integrated directly by Algebrite. Returns
  * { antideriv, steps, method, term } or null when the term can't be integrated.
  */
+// The power rule's general statement, shown with the first term that uses
+// it (buildPerTermSteps drops it from the later ones).
+export const powerRuleFormula = (v) => ` (${mark(`∫${v}^n d${v} = ${v}^(n+1)/(n+1)`)})`;
+
+// c·xⁿ, n ≠ −1, by the power rule with its n and the n + 1 written out, as a
+// course writes it: ∫3x² dx = 3·x^(2 + 1)/(2 + 1) = x³. A root or a power in
+// a denominator is first written as a power (√x = x^(1/2), 1/x³ = x^(−3)):
+// before December 2026 the line was "∫(3x^2) dx = x^3 (Power rule)", and
+// 1/x³ went to partial fractions ("x^3 = x^3"). Null for anything else.
+function integrateByPowerRule(term, v, Algebrite) {
+  const power = monomialPower(Algebrite, term, v);
+  if (!power || power.n === '-1') return null;
+  const { c, n } = power;
+  const anti = runAlgebrite(Algebrite, `integral(${term}, ${v})`);
+  if (!anti || isUnevaluatedOperator(anti) || !derivativeMatchesNumerically(anti, term, v)) return null;
+  const raised = (e) => (e === '1' ? v : /^\d+$/.test(e) ? `${v}^${e}` : `${v}^(${e})`);
+  const coefficient = c === '1' ? '' : c === '-1' ? '-' : /^-?(?:\d+|[a-z])$/i.test(c) ? c : `(${beautify(c)})`;
+  const canonical = `${coefficient}${raised(n)}`;
+  const typed = beautify(term);
+  const plain = typed.replace(/[\s()*·]/g, '') === canonical.replace(/[\s()*·]/g, '');
+  const middle = `${coefficient && coefficient !== '-' ? `${coefficient}·` : coefficient}${v}^(${n} + 1)/(${n} + 1)`;
+  const steps = [
+    `${plain ? '' : `Write ${mark(typed)} as ${mark(canonical)}. `}Power rule with ${mark(`n = ${n}`)}${powerRuleFormula(v)}: ${mark(`∫(${plain ? typed : canonical}) d${v} = ${middle} = ${lnify(anti)}`)}.`,
+  ];
+  return { antideriv: anti, steps, method: 'direct', term, label: 'Power rule' };
+}
+
 export async function integrateTerm(term, variable, Algebrite) {
+  const byPower = integrateByPowerRule(term, variable, Algebrite);
+  if (byPower) return byPower;
   // x·√(x + 1), x²/√(1 − x): a polynomial times a root of a linear inside,
   // by u = ax + b in its own form (1.69.1). First: the by-parts and direct
   // paths answered it with the cube expanded under the root, or not at all.
   const polyRoot = integratePolynomialTimesLinearPower(term, variable);
   if (polyRoot) return { antideriv: polyRoot.antiderivative, steps: polyRoot.steps, method: 'substitution', term, keepForm: true };
+  // x³·√(x² + 1), x⁵·√(1 − x²): an odd polynomial times a power of
+  // a·x² + b, by u = a·x² + b with x² written in u. Before the trigonometric
+  // substitutions, which took these through x = tan θ and a triangle.
+  const oddQuadratic = integrateOddPolynomialTimesQuadraticPower(term, variable);
+  if (oddQuadratic) return { antideriv: oddQuadratic.antiderivative, steps: oddQuadratic.steps, method: 'substitution', term, keepForm: true };
+  // x·sec²(x), x·csc(x)·cot(x): by parts with a dv that is a table
+  // derivative, which the general engine cannot do (Algebrite has no sec).
+  const tableParts = integrateByPartsWithTableDerivative(term, variable);
+  if (tableParts) return { antideriv: tableParts.antiderivative, steps: tableParts.steps, method: 'byparts', term };
   if (needsByParts(term, variable)) {
     // A product can be a substitution in disguise — x·e^(x²) is g′·h(g), not
     // a by-parts problem (by parts drags in erf(ix) and only recovers by
@@ -394,11 +435,20 @@ export async function workedAntiderivative(expression, variable, Algebrite) {
     const joined = perTerm.map((r) => r.antideriv);
     let simple = simplifyRun(Algebrite, joined.map((p) => `(${p})`).join(' + ')) || joined.join(' + ');
     if (isUnevaluatedOperator(simple) || /\bi\b/.test(simple) || !derivativeMatchesNumerically(simple, expression, variable)) simple = null;
-    // The form the working arrives at, for the steps.
-    let F = polishLogArguments(Algebrite, joinTermAntiderivatives(perTerm, Algebrite).integral);
-    if (isUnevaluatedOperator(F) || /\bi\b/.test(F) || /\berf\(/.test(F) || !derivativeMatchesNumerically(F, expression, variable)) F = null;
+    // The form the working arrives at, for the steps. A failure here costs
+    // the working only, never the antiderivative itself.
+    let F = null;
+    let steps = [];
+    try {
+      F = polishLogArguments(Algebrite, joinTermAntiderivatives(perTerm, Algebrite).integral);
+      if (isUnevaluatedOperator(F) || /\bi\b/.test(F) || /\berf\(/.test(F) || !derivativeMatchesNumerically(F, expression, variable)) F = null;
+      // ∫ln(x) dx lives where x > 0: "u = ln|x|" misquotes the integrand.
+      steps = F ? buildPerTermSteps(expression, terms, perTerm, variable, F).slice(1, -1).map((t) => dropBarsOnIntegrandLogs(t, expression)) : [];
+    } catch {
+      F = null;
+      steps = [];
+    }
     if (!F && !simple) return null;
-    const steps = F ? buildPerTermSteps(expression, terms, perTerm, variable, F).slice(1, -1) : [];
     return { F, simple, steps, direct: perTerm.every((r) => r.method === 'direct') };
   } catch {
     return null;
@@ -423,4 +473,24 @@ export async function antiderivativeViaTerms(expression, variable, Algebrite) {
   } catch {
     return null;
   }
+}
+
+// The lines that find F for a definite or improper integral: the working an
+// indefinite integral would show, indented under a heading, then F as it is
+// used from there on. `F` is the form the caller goes on with; when the
+// working arrives at another form of it, the last line says it is the same
+// antiderivative simplified. One table line stays one line; with no working
+// to show, F is stated as before (`plain`).
+export function antiderivativeLines({ worked, F, variable, integrand, plain, after }) {
+  const shownF = dropBarsOnIntegrandLogs(lnify(F), integrand);
+  const usable = worked && worked.F && worked.F.length <= 160 && worked.steps.length > 0;
+  if (!usable) return [plain];
+  const same = dropBarsOnIntegrandLogs(lnify(worked.F), integrand).replace(/\s+/g, '') === shownF.replace(/\s+/g, '');
+  const name = mark(`F(${variable}) = ${shownF}`);
+  if (worked.steps.length === 1 && worked.direct) return [`Find the antiderivative: ${worked.steps[0]} ${same ? 'So' : 'Simplified,'} ${name}.`];
+  return [
+    `Find the antiderivative of ${mark(beautify(integrand))} first; ${after}.`,
+    ...worked.steps.map((t) => `  ${t}`),
+    `${same ? 'So' : 'Simplified, this is'} ${name}.`,
+  ];
 }

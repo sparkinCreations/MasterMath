@@ -194,3 +194,121 @@ test('a polynomial times a decaying exponential is proved to go to 0', async () 
   assert.equal(r.status, 'solved');
   assert.equal(r.answer, '∫_0^∞ (x^3*e^(-x^2)) dx = 1/2 (= 0.5)');
 });
+
+test('the power rule shows its n, and the n + 1 or n − 1 it makes', async () => {
+  // Integrals: the exponent goes up by one and divides.
+  assert.equal((await stepsOf('∫ 3x^2 dx', 'integrals'))[1], 'Power rule with n = 2 (∫x^n dx = x^(n+1)/(n+1)): ∫(3x^2) dx = 3·x^(2 + 1)/(2 + 1) = x^3.');
+  // A root or a power in a denominator is written as a power first; 1/x^3
+  // went to partial fractions ("x^3 = x^3").
+  const cube = await solvePlain('∫ 1/x^3 dx', 'integrals');
+  assert.equal(cube.steps[1], 'Write 1/x^3 as x^(-3). Power rule with n = -3 (∫x^n dx = x^(n+1)/(n+1)): ∫(x^(-3)) dx = x^(-3 + 1)/(-3 + 1) = -1/(2x^2).');
+  assert.doesNotMatch(cube.steps.join('\n'), /[Pp]artial fraction/);
+  assert.match((await stepsOf('∫ sqrt(x) dx', 'integrals'))[1], /^Write sqrt\(x\) as x\^\(1\/2\)\. Power rule with n = 1\/2 /);
+  // The general formula is stated once, with the first term that uses it.
+  const sum = (await stepsOf('∫ x^3 + 4x^2 dx', 'integrals')).join('\n');
+  assert.equal(sum.match(/∫x\^n dx = x\^\(n\+1\)\/\(n\+1\)/g).length, 1, sum);
+  assert.match(sum, /Power rule with n = 2: ∫\(4x\^2\) dx = 4·x\^\(2 \+ 1\)\/\(2 \+ 1\) = 4\/3\*x\^3/);
+  // n = −1 is the logarithm, not the power rule.
+  assert.doesNotMatch((await stepsOf('∫ 1/x dx', 'integrals')).join('\n'), /Power rule with n/);
+
+  // Derivatives: the exponent comes down and drops by one.
+  assert.ok((await stepsOf('d/dx 3x^4 - 2x + 1', 'derivatives')).includes('d/dx(3x^4) = 3·4·x^(4 − 1) = 12x^3'));
+  assert.ok((await stepsOf('d/dx sqrt(x)', 'derivatives')).includes('d/dx(sqrt(x)) = (1/2)·x^(1/2 − 1) = 1/(2√x)'));
+  assert.ok((await stepsOf('d/dx 1/x^3', 'derivatives')).includes('d/dx(1/x^3) = (-3)·x^(-3 − 1) = -3/(x^4)'));
+  // A first power has nothing to bring down.
+  assert.ok((await stepsOf('d/dx 5x', 'derivatives')).includes('d/dx(5x) = 5'));
+});
+
+test('an odd power of x times a root of a·x² + b is u = a·x² + b, with x² written in u', async () => {
+  const r = await solvePlain('∫ x^3*sqrt(x^2+1) dx', 'integrals');
+  assert.equal(r.answer, '∫(x^3*sqrt(x^2 + 1)) dx = 1/5*(x^2 + 1)^(5/2) - 1/3*(x^2 + 1)^(3/2) + C');
+  assert.deepEqual(r.steps.slice(1, 6), [
+    'Substitute for the inside of the root: let u = x^2 + 1. Then du = 2x dx, so x dx = du/2. One x of x^3 goes with dx, and the x^2 left over is written in u: x^2 = u − 1.',
+    'Rewrite in u: ∫x^3*sqrt(x^2 + 1) dx = ∫(1/2·u − 1/2)·u^(1/2) du (the factor 1/2 from x dx included).',
+    'Multiply out, so each term is a single power of u: ∫(1/2·u^(3/2) − 1/2·u^(1/2)) du.',
+    'Power rule on each term, ∫u^n du = u^(n+1)/(n + 1): 1/5·u^(5/2) − 1/3·u^(3/2).',
+    'Substitute back u = x^2 + 1: 1/5·(x^2 + 1)^(5/2) − 1/3·(x^2 + 1)^(3/2).',
+  ]);
+  assert.doesNotMatch(r.steps.join('\n'), /θ/);
+  // A higher odd power, a root below, a − x², a coefficient on x².
+  const fifth = await solvePlain('∫ x^5*sqrt(1-x^2) dx', 'integrals');
+  assert.equal(fifth.status, 'solved'); // refused before
+  assert.equal(fifth.answer, '∫(x^5*sqrt(1 - x^2)) dx = -1/7*(1 - x^2)^(7/2) + 2/5*(1 - x^2)^(5/2) - 1/3*(1 - x^2)^(3/2) + C');
+  assert.match(fifth.steps[1], /Then du = −2x dx, so x dx = −du\/2\. One x of x\^5 goes with dx, and the x\^4 left over is written in u: x\^4 = \(x\^2\)\^2 = \(1 − u\)\^2\./);
+  assert.equal((await solvePlain('∫ x^3/sqrt(x^2+1) dx', 'integrals')).answer, '∫(x^3/sqrt(x^2 + 1)) dx = 1/3*(x^2 + 1)^(3/2) - √(x^2 + 1) + C');
+  assert.equal((await solvePlain('∫ 2x^3/(3*sqrt(9-4x^2)) dx', 'integrals')).answer, '∫(2x^3/(3sqrt(9 - 4x^2))) dx = 1/72*(9 - 4x^2)^(3/2) - 3/8*√(9 - 4x^2) + C');
+  // A whole power from 3 up is not multiplied out to degree 14.
+  assert.equal((await solvePlain('∫ x^3*(x^2+1)^5 dx', 'integrals')).answer, '∫(x^3*(x^2 + 1)^5) dx = 1/14*(x^2 + 1)^7 - 1/12*(x^2 + 1)^6 + C');
+  // An even power of x has no x to give du: the trigonometric substitution stays.
+  assert.doesNotMatch((await stepsOf('∫ x^2*sqrt(1-x^2) dx', 'integrals')).join('\n'), /let u = 1 - x\^2/);
+  // The method itself, on awkward shapes: null unless the shape is exact.
+  const { integrateOddPolynomialTimesQuadraticPower: odd } = await import('../src/lib/solvers/integrals/quadraticPower.js');
+  for (const term of ['x*sqrt(x^2+1)', 'x^2*sqrt(x^2+1)', 'x^3*sqrt(x^2+x+1)', 'x^3*sqrt(x^2)', 'x^3*(x^2+1)^2', 'x^3/(x^2+1)^3', 'x^3*sqrt(x^2+1)*sqrt(x^2+2)', 'sin(x)*x^3*sqrt(x^2+1)', '(x^3+1)*sqrt(x^2+1)']) {
+    assert.equal(odd(term, 'x'), null, term);
+  }
+  assert.ok(odd('(x^3+x)*(2*x^2-3)^(1/3)', 'x'));
+});
+
+test('x times sec², csc², sec·tan or csc·cot is by parts with a table dv', async () => {
+  const r = await solvePlain('∫ x*sec(x)^2 dx', 'integrals');
+  assert.equal(r.status, 'solved'); // refused before
+  assert.equal(r.answer, '∫(x*sec(x)^2) dx = x*tan(x) + ln|cos(x)| + C');
+  assert.deepEqual(r.steps.slice(1, 7), [
+    'Apply integration by parts (∫u dv = uv − ∫v du):',
+    'Choose the parts: u = x, dv = sec²(x) dx. sec²(x) is a derivative from the table, so dv integrates at once, and u becomes a constant when it is differentiated.',
+    'Differentiate u and integrate dv: du = dx, v = tan(x)',
+    'This gives: ∫x*sec(x)^2 dx = x·tan(x) − ∫(tan(x)) dx',
+    'The remaining integral is a logarithm: ∫tan(x) dx = −ln|cos(x)| (write tan(x) as sin(x)/cos(x): the top is minus the derivative of the bottom).',
+    'Collect the pieces: x·tan(x) + ln|cos(x)|',
+  ]);
+  for (const [problem, answer] of [
+    ['∫ x*csc(x)^2 dx', '∫(x*csc(x)^2) dx = -x*cot(x) + ln|sin(x)| + C'],
+    ['∫ x*sec(x)*tan(x) dx', '∫(x*sec(x)*tan(x)) dx = x*sec(x) - ln|sec(x) + tan(x)| + C'],
+    ['∫ x*csc(x)*cot(x) dx', '∫(x*csc(x)*cot(x)) dx = -x*csc(x) + ln|csc(x) - cot(x)| + C'],
+    ['∫ (2x+1)*sec(3x)^2 dx', '∫((2x + 1)*sec(3x)^2) dx = 1/3*(2x + 1)*tan(3x) + 2/9*ln|cos(3x)| + C'],
+    ['∫ x/cos(x)^2 dx', '∫(x/cos(x)^2) dx = x*tan(x) + ln|cos(x)| + C'],
+  ]) {
+    assert.equal((await solvePlain(problem, 'integrals')).answer, answer, problem);
+  }
+  // Each antiderivative differentiates back, at angles on both sides of 0.
+  const { integrateByPartsWithTableDerivative: parts } = await import('../src/lib/solvers/integrals/tableParts.js');
+  const { math } = await import('../src/lib/solvers/solverUtils.js');
+  for (const term of ['x*sec(x)^2', '-3*x*csc(2*x)^2/4', '(1-x)*sec(x)*tan(x)', '(5*x+2)*csc(x/2+1)*cot(x/2+1)', 'x/sin(3*x)^2']) {
+    // log(…) in an antiderivative stands for ln|…|, as everywhere in the solver.
+    const F = parts(term, 'x').antiderivative.replace(/log\(/g, 'log(abs(').replace(/abs\(((?:[^()]|\([^()]*\))*)\)/g, 'abs($1))');
+    for (const x0 of [-1.2, -0.3, 0.4, 1.1, 2.9]) {
+      const h = 1e-5;
+      const slope = (math.evaluate(F, { x: x0 + h }) - math.evaluate(F, { x: x0 - h })) / (2 * h);
+      const want = math.evaluate(term, { x: x0 });
+      assert.ok(Math.abs(slope - want) < 1e-4 * (1 + Math.abs(want)), `${term} at ${x0}: ${slope} vs ${want}`);
+    }
+  }
+  // x² would need ∫x·tan(x) dx, which is not elementary: still refused, not guessed.
+  assert.equal(parts('x^2*sec(x)^2', 'x'), null);
+  assert.equal((await solvePlain('∫ x^2*sec(x)^2 dx', 'integrals')).status, 'unsupported');
+  // Nothing but the table shapes: other products keep their own methods.
+  for (const term of ['x*sec(x)', 'x*tan(x)', 'x*sec(x)^2*tan(x)', 'x*sec(x)*tan(2*x)', 'x*sec(x^2)^2', 'sec(x)^2', 'x*sin(x)', 'x/cos(x)']) {
+    assert.equal(parts(term, 'x'), null, term);
+  }
+});
+
+test('an improper integral shows how its antiderivative is found', async () => {
+  const parts = await solvePlain('∫_0^∞ x*e^(-x) dx', 'integrals');
+  assert.equal(parts.answer, '∫_0^∞ (x*e^(-x)) dx = 1');
+  const work = parts.steps.join('\n');
+  assert.match(work, /Find the antiderivative of x\*e\^\(-x\) first; the limit comes after\./);
+  assert.match(work, /^ {2}Choose the parts: u = x, dv = e\^\(-x\) dx$/m);
+  assert.match(work, /^So F\(x\) = -e\^\(-x\)\*\(x \+ 1\)\.$/m);
+  // One table line stays one line.
+  assert.equal((await stepsOf('∫_1^∞ 1/x^2 dx', 'integrals'))[2], 'Find the antiderivative: Write 1/x^2 as x^(-2). Power rule with n = -2 (∫x^n dx = x^(n+1)/(n+1)): ∫(x^(-2)) dx = x^(-2 + 1)/(-2 + 1) = -1/x. So F(x) = -1/x.');
+  // A singular endpoint, and the form the limit is taken on named as the
+  // same antiderivative simplified.
+  const log = await solvePlain('∫_0^1 ln(x) dx', 'integrals');
+  assert.equal(log.answer, '∫_0^1 (ln(x)) dx = -1');
+  assert.ok(log.steps.includes('  Choose the parts: u = ln(x), dv = 1 dx'), log.steps.join(' | '));
+  assert.ok(log.steps.includes('Simplified, this is F(x) = x*(-1 + ln(x)).'));
+  // An asymptote inside the interval.
+  assert.match((await stepsOf('∫_-1^1 1/x^2 dx', 'integrals'))[2], /^Find the antiderivative: Write 1\/x\^2 as x\^\(-2\)\. .* So F\(x\) = -1\/x\.$/);
+  // ∫ln(x) dx lives where x > 0: no bars in a definite integral's working either.
+  assert.ok((await stepsOf('∫_1^2 ln(x) dx', 'integrals')).includes('So F(x) = x*ln(x) - x (no +C: it would cancel in the subtraction).'));
+});

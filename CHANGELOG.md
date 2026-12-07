@@ -7,6 +7,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.80.0] - 2026-12-07
+
+### Added
+- **By parts with a table derivative** — `∫x·sec²(x) dx`, `x·csc²(x)`,
+  `x·sec(x)·tan(x)`, `x·csc(x)·cot(x)`, a linear factor and a linear angle
+  alike (`(2x + 1)·sec²(3x)`), and `x/cos²(x)` typed that way. They were
+  refused: Algebrite has no `sec`, so the general by-parts engine could not
+  integrate `dv`. Worked as a course does it: `u = x`, `dv = sec²(x) dx`,
+  `v = tan(x)`, then `∫tan(x) dx = −ln|cos(x)|` with the reason for it
+  (`integrals/tableParts.js`). `x²·sec²(x)` is still refused, as it should
+  be: it would need `∫x·tan(x) dx`, which is not elementary.
+- **`x⁵·√(1 − x²)`** and the like are solved (below); they were refused.
+
+### Changed
+- **Textbook working, second batch** — the four walkthroughs left over from
+  1.79.0:
+  - **The power rule shows its `n`.** `∫3x² dx` reads "Power rule with
+    n = 2 (∫xⁿ dx = xⁿ⁺¹/(n + 1)): ∫(3x²) dx = 3·x^(2 + 1)/(2 + 1) = x³";
+    it was "∫(3x²) dx = x³ (Power rule)". A root or a power in a denominator
+    is written as a power first (`√x = x^(1/2)`, `1/x³ = x^(−3)`), and
+    `1/x³` no longer goes to partial fractions. In a sum the general formula
+    is stated once. Derivatives show the exponent coming down:
+    `d/dx(3x⁴) = 3·4·x^(4 − 1) = 12x³`, `d/dx(√x) = (1/2)·x^(1/2 − 1)`.
+  - **An odd power of x times a power of a·x² + b** (`x³·√(x² + 1)`,
+    `x³/√(x² + 1)`, `x³·√(4 − x²)`, `x⁵·√(1 − x²)`, `x³·(x² + 1)⁵`) is
+    `u = a·x² + b`: one `x` goes with `dx`, and the even powers left over
+    are written in `u` (`x² = u − 1`), so every term is a power of `u`.
+    These went through `x = tan θ` and a triangle, and `x³·(x² + 1)⁵` was
+    multiplied out to degree 14 (`integrals/quadraticPower.js`). The answer
+    keeps the form the working reaches: `1/5·(x² + 1)^(5/2) −
+    1/3·(x² + 1)^(3/2)`. An even power of `x` (`x²·√(1 − x²)`) has no `x`
+    to give `du`, and keeps the trigonometric substitution.
+  - **Improper integrals** work their antiderivative the way definite
+    integrals do since 1.79.0: the method's steps indented under a heading
+    (by parts for `∫₀^∞ x·e^(−x) dx`, partial fractions for
+    `∫₂^∞ 1/(x² − 1) dx`), one line when it is a table antiderivative. When
+    the limit is taken on a simplified form of what the working reached, the
+    line says so. The limits and the values are computed exactly as before.
+
+### Fixed
+- **A logarithm of a negative number at a bound** — `∫ tan(x) dx` from 2.5
+  to 3 was shown as `ln(cos(5/2)) − ln(cos(3))`, two logarithms of negative
+  numbers (the value, −0.2117, was right). The antiderivative is `ln|cos x|`,
+  so a negative constant is now written with its sign changed:
+  `ln(−cos(5/2)) − ln(−cos(3))`.
+- **`ln(sec(0))` left in an answer** — `∫₀¹ sec³(x) dx` ended
+  "… − ln(sec(0)) + …"; `sec(0)` is 1 and the term is gone.
+- **"dx = du/-1"** — a power of `4 − x` or `2 − x` by `u = 4 − x` read
+  "du = -1 dx, so dx = du/-1" and "∫u^(−1/2)/-1 du"; it now reads
+  "du = −dx, so dx = −du" and "∫−u^(−1/2) du".
+- **`u = ln|x|` in a definite integral's working** — `∫₁² ln(x) dx` quoted
+  its integrand with bars it does not have; the indefinite integral already
+  wrote `u = ln(x)`.
+
 ## [1.79.0] - 2026-12-06
 
 ### Changed

@@ -60,9 +60,13 @@ test('the roadmap\'s mixed steps typeset as whole runs', async () => {
   assert.ok(mathRuns(sub).includes('x = sin θ'), sub);
   assert.ok(mathRuns(sub).some((m) => /^√\(1 - x\^2\) = √\(1 − sin²θ\) = cos θ$/.test(m)), sub);
 
-  // An integration label stays prose beside a typeset formula.
+  // An integration label stays prose beside its typeset formulas: the n,
+  // the general rule, and the term worked.
   const power = await solveProblem('2*x + 1', 'integrals');
-  assert.deepEqual(segmentMathText(power.steps.find((s) => /Power rule/.test(s) && /∫\(2x\)/.test(s))).map((s) => s.type), ['math', 'text']);
+  const powerLine = segmentMathText(power.steps.find((s) => /Power rule/.test(s) && /∫\(2x\)/.test(s)));
+  assert.deepEqual(powerLine.map((s) => s.type), ['text', 'math', 'text', 'math', 'text', 'math', 'text']);
+  assert.deepEqual(powerLine.filter((s) => s.type === 'math').map((s) => s.value), ['n = 1', '∫x^n dx = x^(n+1)/(n+1)', '∫(2x) dx = 2·x^(1 + 1)/(1 + 1) = x^2']);
+  assert.equal(powerLine[0].value, 'Power rule with ');
 
   // "Evaluate lim (x→0) …": the limit is one run, the verb prose.
   const lim = await solveProblem('lim x->0 (sin(x)/x)', 'limits');

@@ -8,9 +8,9 @@
 import { math, beautify, mark, linearCoefficients } from '../solverUtils.js';
 import { derivativeMatchesNumerically } from '../substitutionSolver.js';
 
-const unwrap = (n) => (n && n.type === 'ParenthesisNode' ? unwrap(n.content) : n);
+export const unwrap = (n) => (n && n.type === 'ParenthesisNode' ? unwrap(n.content) : n);
 
-function fraction(x) {
+export function fraction(x) {
   for (let q = 1; q <= 1000; q += 1) {
     const p = Math.round(x * q);
     if (Math.abs(p / q - x) < 1e-12) return { p, q };
@@ -18,9 +18,9 @@ function fraction(x) {
   return null;
 }
 const fracText = ({ p, q }) => (q === 1 ? String(p) : `${p}/${q}`);
-const powText = (f) => (f.q === 1 && f.p >= 0 ? String(f.p) : `(${fracText(f)})`);
+export const powText = (f) => (f.q === 1 && f.p >= 0 ? String(f.p) : `(${fracText(f)})`);
 
-function constantOf(n, v) {
+export function constantOf(n, v) {
   if (n.filter((x) => x.type === 'SymbolNode' && x.name === v).length) return null;
   try {
     const y = n.evaluate({});
@@ -31,7 +31,7 @@ function constantOf(n, v) {
 }
 
 // { c, base, r } for c·base^r, or null.
-function readPower(raw, v) {
+export function readPower(raw, v) {
   const n = unwrap(raw);
   if (n.type === 'OperatorNode' && n.fn === 'unaryMinus') {
     const inner = readPower(n.args[0], v);
@@ -110,11 +110,21 @@ export function integrateLinearPower(term, variable) {
   const aText = fracText(a);
   const cShown = cf.p === cf.q ? '' : cf.p === -cf.q ? '-' : `${fracText(cf)}·`;
   const kShown = k.p === k.q ? '' : k.p === -k.q ? '-' : `${fracText(k)}·`;
+  // du = a dx. With a = −1 the sign is written, not a division by −1:
+  // "du = −dx, so dx = −du" and ∫−u^(−1/2) du (it read "dx = du/-1").
+  const negOne = a.p === -a.q;
+  const duLine = aText === '1' ? mark(`du = d${v}`)
+    : negOne ? `${mark(`du = −d${v}`)}, so ${mark(`d${v} = −du`)}`
+      : `${mark(`du = ${aText} d${v}`)}, so ${mark(`d${v} = du/${a.p < 0 ? `(${aText})` : aText}`)}`;
+  const flippedC = cShown.startsWith('-') ? cShown.slice(1) : `−${cShown}`;
+  const inU = aText === '1' ? `${cShown}u^${powText(r)}`
+    : negOne ? `${flippedC}u^${powText(r)}`
+      : `${cShown}u^${powText(r)}/${a.p < 0 ? `(${aText})` : aText}`;
   return {
     antiderivative,
     steps: [
-      `The inside ${mark(B)} is linear, so its derivative is a constant. Let ${mark(`u = ${B}`)}. Then ${mark(`du = ${aText === '1' ? '' : `${aText} `}d${v}`)}${aText === '1' ? '' : `, so ${mark(`d${v} = du/${aText}`)}`}.`,
-      `Rewrite in ${mark('u')}: ${mark(`∫${cShown}u^${powText(r)}${aText === '1' ? '' : `/${aText}`} du`)}.`,
+      `The inside ${mark(B)} is linear, so its derivative is a constant. Let ${mark(`u = ${B}`)}. Then ${duLine}.`,
+      `Rewrite in ${mark('u')}: ${mark(`∫${inU} du`)}.`,
       `Power rule in ${mark('u')}: ${mark(`∫u^${powText(r)} du = u^${powText(R)}/${powText(R)}`)}, so the integral is ${mark(`${kShown}u^${powText(R)}`)}.`,
       `Substitute back ${mark(`u = ${B}`)}: ${mark(shown)}.`,
       `Check by differentiating: ${mark(`d/d${v}[${shown}] = ${beautify(term)}`)} ✓`,
@@ -133,15 +143,15 @@ import { createMath } from '../../mathInstance.js';
 import { readPolynomial } from '../polynomialRoots.js';
 
 let exactMath = null;
-const ex = () => { if (!exactMath) exactMath = createMath({ number: 'Fraction' }); return exactMath; };
-const toF = (x) => { const f = fraction(x); return f ? ex().fraction(f.p, f.q) : null; };
-const pq = (F) => ({ p: Number(F.s * F.n), q: Number(F.d) });
+export const ex = () => { if (!exactMath) exactMath = createMath({ number: 'Fraction' }); return exactMath; };
+export const toF = (x) => { const f = fraction(x); return f ? ex().fraction(f.p, f.q) : null; };
+export const pq = (F) => ({ p: Number(F.s * F.n), q: Number(F.d) });
 // "2/5·", "−", "" — a coefficient in front of a body, the sign handled by the caller.
-const coefShown = (F) => { const a = F.abs(); return a.equals(1) ? '' : `${a.toFraction()}·`; };
-const coefRaw = (F) => { const a = F.abs(); return a.equals(1) ? '' : `${a.toFraction()}*`; };
+export const coefShown = (F) => { const a = F.abs(); return a.equals(1) ? '' : `${a.toFraction()}·`; };
+export const coefRaw = (F) => { const a = F.abs(); return a.equals(1) ? '' : `${a.toFraction()}*`; };
 
 // Numerator and denominator factors of a product/quotient, with its sign.
-function factorsOf(raw, inDen, out) {
+export function factorsOf(raw, inDen, out) {
   const n = unwrap(raw);
   if (n.type === 'OperatorNode' && n.fn === 'unaryMinus') { out.sign = -out.sign; return factorsOf(n.args[0], inDen, out); }
   if (n.type === 'OperatorNode' && n.op === '*') { n.args.forEach((a) => factorsOf(a, inDen, out)); return out; }
@@ -151,11 +161,74 @@ function factorsOf(raw, inDen, out) {
 }
 
 // Σ c·u^e as text, highest power first: "2/5·u^(5/2) − 2/3·u^(3/2)".
-function sumShown(terms, body) {
+export function sumShown(terms, body) {
   return terms.map(({ c, e }, i) => {
     const sign = c.s < 0 ? (i === 0 ? '−' : ' − ') : (i === 0 ? '' : ' + ');
     return `${sign}${coefShown(c)}${body(e)}`;
   }).join('');
+}
+
+// A polynomial q(u) (coefficients lowest first) times u^r, integrated term by
+// term and put back in the variable with u = base: the second half of every
+// substitution in this file. `scale` is the constant the differential brings
+// (dx = du/a). Returns the pieces the steps show, or null when the result
+// does not differentiate back to the term.
+export function powerSumInU({ q, scale, r, base, term, v }) {
+  const integrand = []; // c·u^(j + r)
+  const integrated = []; // c/(j + r + 1)·u^(j + r + 1)
+  for (let j = 0; j < q.length; j += 1) {
+    const c = q[j];
+    if (c.equals(0)) continue;
+    const coef = c.mul(scale);
+    const e = r.add(j);
+    const e1 = e.add(1);
+    if (e1.equals(0)) return null; // a logarithm, not a power
+    integrand.push({ c: coef, e });
+    integrated.push({ c: coef.div(e1), e: e1 });
+  }
+  if (integrated.length === 0) return null;
+  integrand.reverse();
+  integrated.reverse();
+
+  const B = beautify(base.toString());
+  const baseRaw = base.toString({ implicit: 'show' });
+  const uPow = (e) => `u^${powText(pq(e))}`;
+  // A negative power is written as a fraction: −2/√(x + 1), not −2·(x + 1)^(−1/2).
+  const termRaw = ({ c, e }, i) => {
+    const sgn = c.s < 0 ? (i === 0 ? '-' : ' - ') : (i === 0 ? '' : ' + ');
+    if (e.s > 0) return `${sgn}${coefRaw(c)}(${baseRaw})^${powText(pq(e))}`;
+    const { p: num, q: den } = pq(c.abs());
+    const pw = `(${baseRaw})^${powText(pq(e.neg()))}`;
+    return `${sgn}${num}/${den === 1 ? pw : `(${den}*${pw})`}`;
+  };
+  const powerOfB = (e) => (e.equals(ex().fraction(1, 2)) ? `√(${B})` : `(${B})^${powText(pq(e))}`);
+  const termShown = ({ c, e }, i) => {
+    const sgn = c.s < 0 ? (i === 0 ? '−' : ' − ') : (i === 0 ? '' : ' + ');
+    if (e.s > 0) return `${sgn}${coefShown(c)}${powerOfB(e)}`;
+    const { p: num, q: den } = pq(c.abs());
+    return `${sgn}${num}/${den === 1 ? powerOfB(e.neg()) : `(${den}${powerOfB(e.neg())})`}`;
+  };
+  const antiderivative = integrated.map(termRaw).join('');
+  if (!derivativeMatchesNumerically(antiderivative, term, v)) return null;
+  const shown = integrated.map(termShown).join('');
+  const scaled = q.map((c, j) => ({ c: c.mul(scale), e: j })).filter((t) => !t.c.equals(0)).reverse();
+  const body = sumShown(scaled, (e) => (e === 0 ? '1' : e === 1 ? 'u' : `u^${e}`)).replace(/·1$|(?<=^|[ −+])1(?=$)/, (m) => (m === '·1' ? '' : '1'));
+  const qShown = scaled.length === 1 && !/[ ]/.test(body) ? body : `(${body})`;
+  return { integrand, integrated, antiderivative, shown, qShown, uPow };
+}
+
+// P(x(u)) for x = shift + slope·u, as coefficients in u, lowest first.
+export function composeInU(pCoeffs, shift, slope) {
+  const zero = () => ex().fraction(0);
+  let q = [zero()];
+  let powerOfX = [ex().fraction(1)];
+  for (const c of pCoeffs) {
+    q = Array.from({ length: Math.max(q.length, powerOfX.length) }, (_, i) => (q[i] || zero()).add((powerOfX[i] || zero()).mul(c)));
+    const next = Array.from({ length: powerOfX.length + 1 }, zero);
+    powerOfX.forEach((pc, i) => { next[i] = next[i].add(pc.mul(shift)); next[i + 1] = next[i + 1].add(pc.mul(slope)); });
+    powerOfX = next;
+  }
+  return q;
 }
 
 export function integratePolynomialTimesLinearPower(term, variable) {
@@ -197,51 +270,11 @@ export function integratePolynomialTimesLinearPower(term, variable) {
   const pCoeffs = P.coefficients.map((c) => ex().fraction(c.toFraction()));
 
   // P((u − b)/a) as coefficients in u, lowest first.
-  const xInU = [b.neg().div(a), ex().fraction(1).div(a)];
-  let q = [ex().fraction(0)];
-  let powerOfX = [ex().fraction(1)];
-  for (const c of pCoeffs) {
-    q = Array.from({ length: Math.max(q.length, powerOfX.length) }, (_, i) => (q[i] || ex().fraction(0)).add((powerOfX[i] || ex().fraction(0)).mul(c)));
-    const next = Array.from({ length: powerOfX.length + 1 }, () => ex().fraction(0));
-    powerOfX.forEach((pc, i) => { next[i] = next[i].add(pc.mul(xInU[0])); next[i + 1] = next[i + 1].add(pc.mul(xInU[1])); });
-    powerOfX = next;
-  }
-  const scale = K.div(a); // dx = du/a
-  const integrand = []; // c·u^(j + r)
-  const integrated = []; // c/(j + r + 1)·u^(j + r + 1)
-  q.forEach((c, j) => {
-    if (c.equals(0)) return;
-    const coef = c.mul(scale);
-    const e = power.r.add(j);
-    const e1 = e.add(1);
-    integrand.push({ c: coef, e });
-    integrated.push({ c: coef.div(e1), e: e1 });
-  });
-  if (integrated.length === 0) return null;
-  integrand.reverse();
-  integrated.reverse();
-
+  const q = composeInU(pCoeffs, b.neg().div(a), ex().fraction(1).div(a));
+  const worked = powerSumInU({ q, scale: K.div(a) /* dx = du/a */, r: power.r, base: power.base, term, v });
+  if (!worked) return null;
+  const { integrand, integrated, antiderivative, shown, qShown, uPow } = worked;
   const B = beautify(power.base.toString());
-  const baseRaw = power.base.toString({ implicit: 'show' });
-  const uPow = (e) => `u^${powText(pq(e))}`;
-  // A negative power is written as a fraction: −2/√(x + 1), not −2·(x + 1)^(−1/2).
-  const termRaw = ({ c, e }, i) => {
-    const sgn = c.s < 0 ? (i === 0 ? '-' : ' - ') : (i === 0 ? '' : ' + ');
-    if (e.s > 0) return `${sgn}${coefRaw(c)}(${baseRaw})^${powText(pq(e))}`;
-    const { p: num, q: den } = pq(c.abs());
-    const pw = `(${baseRaw})^${powText(pq(e.neg()))}`;
-    return `${sgn}${num}/${den === 1 ? pw : `(${den}*${pw})`}`;
-  };
-  const powerOfB = (e) => (e.equals(ex().fraction(1, 2)) ? `√(${B})` : `(${B})^${powText(pq(e))}`);
-  const termShown = ({ c, e }, i) => {
-    const sgn = c.s < 0 ? (i === 0 ? '−' : ' − ') : (i === 0 ? '' : ' + ');
-    if (e.s > 0) return `${sgn}${coefShown(c)}${powerOfB(e)}`;
-    const { p: num, q: den } = pq(c.abs());
-    return `${sgn}${num}/${den === 1 ? powerOfB(e.neg()) : `(${den}${powerOfB(e.neg())})`}`;
-  };
-  const antiderivative = integrated.map(termRaw).join('');
-  if (!derivativeMatchesNumerically(antiderivative, term, v)) return null;
-  const shown = integrated.map(termShown).join('');
 
   const minus = (t) => t.replace(/^-/, '−');
   const aText = minus(a.toFraction());
@@ -257,11 +290,6 @@ export function integratePolynomialTimesLinearPower(term, variable) {
     : a.equals(-1) ? `${mark(`du = −d${v}`)}, so ${mark(`d${v} = −du`)}`
       : `${mark(`du = ${aText} d${v}`)}, so ${mark(`d${v} = du/${a.s < 0 ? `(${aText})` : aText}`)}`;
   const inverseA = minus(ex().fraction(1).div(a).toFraction());
-  const qShown = (() => {
-    const scaled = q.map((c, j) => ({ c: c.mul(scale), e: j })).filter((t) => !t.c.equals(0)).reverse();
-    const body = sumShown(scaled, (e) => (e === 0 ? '1' : e === 1 ? 'u' : `u^${e}`)).replace(/·1$|(?<=^|[ −+])1(?=$)/, (m) => (m === '·1' ? '' : '1'));
-    return scaled.length === 1 && !/[ ]/.test(body) ? body : `(${body})`;
-  })();
   return {
     antiderivative,
     shown,

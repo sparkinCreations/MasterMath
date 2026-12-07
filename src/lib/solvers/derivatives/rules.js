@@ -12,6 +12,7 @@ import {
   splitTopLevel,
   stripOuterParens,
   functionRoots,
+  monomialPower,
   mark,
 } from '../solverUtils.js';
 import { quotientRuleForm } from './quotient.js';
@@ -46,6 +47,20 @@ export function worthSimplifying(expr) {
   if (expr.length > 160) return false;
   const degree = Math.max(0, ...[...expr.matchAll(/\^\(?(\d+)/g)].map((m) => Number(m[1])));
   return expr.includes('/') || degree <= 5;
+}
+
+// The power rule applied, before it is tidied: 3·4·x^(4 − 1) for 3x⁴,
+// (1/2)·x^(1/2 − 1) for √x, (-3)·x^(-3 − 1) for 1/x³ — the exponent brought
+// down and lowered by one, as a course writes it (December 2026: the line
+// went straight from d/dx(3x^4) to 12x^3). Null for x itself (n = 1, whose
+// rule line already says d/dx(x) = 1) and for anything not c·xⁿ.
+function powerRuleMiddle(term, v, Algebrite) {
+  const power = monomialPower(Algebrite, rewriteReciprocalTrig(term), v);
+  if (!power || power.n === '1') return null;
+  const { c, n } = power;
+  const coefficient = c === '1' ? '' : c === '-1' ? '-' : /^-?(?:\d+|[a-z])$/i.test(c) ? `${c}·` : `(${beautify(c)})·`;
+  const down = /^\d+$/.test(n) ? n : `(${n})`;
+  return `${coefficient}${down}·${v}^(${n} − 1)`;
 }
 
 export function generateDerivativeSteps(expression, derivative, variable, Algebrite) {
@@ -104,7 +119,8 @@ export function generateDerivativeSteps(expression, derivative, variable, Algebr
     }
     if (termDerivative !== null) {
       termDerivative = trigRatioForm(termDerivative, variable);
-      steps.push(mark(`${ddx}(${beautify(signed)}) = ${lnify(termDerivative)}`));
+      const middle = /^Power rule/.test(label) ? powerRuleMiddle(signed, variable, Algebrite) : null;
+      steps.push(mark(`${ddx}(${beautify(signed)}) = ${middle ? `${middle} = ` : ''}${lnify(termDerivative)}`));
       if (terms.length === 1) simplest = termDerivative;
     } else {
       steps.push(`Differentiate ${mark(beautify(signed))} using the ${label.toLowerCase()}.`);
