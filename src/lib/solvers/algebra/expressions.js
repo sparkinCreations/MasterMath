@@ -557,8 +557,19 @@ export async function simplifyExpression(expression) {
   const algebrite = await algebriteSimplify(expression, variable);
   if (algebrite) candidates.push({ source: 'algebrite', answer: algebrite });
   try {
-    const mjs = beautify(math.simplify(expression).toString());
-    if (mjs && equivalentOrConstant(expression, mjs, variable)) {
+    const simplified = math.simplify(expression);
+    // e ^ x ^ 2 is e^(x^2) to mathjs; written with its bracket for a reader.
+    const mjs = beautify(simplified.toString().replace(/\^ ([a-z0-9.]+) \^ ([a-z0-9.]+)/gi, '^ ($1 ^ $2)')).replace(/\s*\/\s*/g, '/');
+    // a/(b·c) rewritten a/c/b is one bracket shorter and no simpler: it was
+    // given as the simplified form of (2x + 3)/((x + 1)(x^2 + 4)).
+    let chained = false;
+    simplified.traverse((n) => {
+      if (n.type !== 'OperatorNode' || n.op !== '/') return;
+      let left = n.args[0];
+      while (left.type === 'ParenthesisNode') left = left.content;
+      if (left.type === 'OperatorNode' && left.op === '/') chained = true;
+    });
+    if (mjs && !chained && equivalentOrConstant(expression, mjs, variable)) {
       candidates.push({ source: 'mathjs', answer: mjs });
     }
   } catch {
@@ -592,22 +603,34 @@ export async function simplifyExpression(expression) {
   let steps;
   let answer;
   let cancelled = false;
-  if (best && complexity(best.answer) < inputLen) {
+  // 1/(x^2) written 1/x^2 is the same expression with a bracket dropped,
+  // not a simplification: it was "Factor and cancel the common factor(s)".
+  const bracketsOnly = best && sameUpToBrackets(best.answer, expression);
+  if (best && complexity(best.answer) < inputLen && !bracketsOnly) {
     // A real simplification. A polynomial shows its expansion and combining;
     // anything else gets a clean three-line derivation.
     answer = best.answer;
     // A fraction whose denominator has the variable is simplified by
     // cancelling, whichever engine found the answer ((x^3 - x)/(x^2 - 1) was
     // "Multiply out the parentheses: x").
-    const factoring = /\/\s*\(?[^)]*[a-z]/i.test(expression) ? await fractionFactoring(expression, variable) : null;
+    // e^(2x)/e^x is the quotient rule for powers, not a factoring: it was
+    // "Factor the numerator: e^(2x) = exp(2x)".
+    const quotient = sameBaseQuotient(expression, answer);
+    const factoring = !quotient && /\/\s*\(?[^)]*[a-z]/i.test(expression) ? await fractionFactoring(expression, variable) : null;
     if (factoring) cancelled = true;
-    if (best.steps && !factoring) {
+    // A sum over one term, (2x^2 - 8)/(4x) or (2x + 4)/2: each term divided.
+    const division = factoring ? null : await termwiseDivision(expression, variable, answer);
+    if (division) {
+      steps = [`Original expression: ${mark(beautify(expression))}`, ...division, `Simplified form: ${mark(answer)}`];
+    } else if (quotient) {
+      steps = [`Original expression: ${mark(beautify(expression))}`, quotient, `Simplified form: ${mark(answer)}`];
+    } else if (best.steps && !factoring) {
       steps = best.steps;
     } else {
       steps = [
         `Original expression: ${mark(beautify(expression))}`,
         ...(factoring || [/\//.test(expression)
-          ? 'Factor and cancel the common factor(s).'
+          ? 'Write it as a single fraction and cancel the factors the top and the bottom share.'
           : 'Combine like terms and simplify.']),
         `Simplified form: ${mark(answer)}`,
       ];
@@ -626,7 +649,8 @@ export async function simplifyExpression(expression) {
     // A polynomial that is already expanded may still factor, and that is
     // usually what a student typing x^2 - 5x + 6 under Algebra wants: it
     // was echoed back unchanged (October 2026 review). Both forms are given.
-    const polynomial = !/[a-z]{2,}/i.test(expression) && !/\/\s*(?:\([^)]*[a-z]|[a-z])/i.test(expression) && /[a-z]\s*\^\s*\d/i.test(expression);
+    const polynomial = !/[a-z]{2,}/i.test(expression) && !/\/\s*(?:\([^)]*[a-z]|[a-z])/i.test(expression) && /[a-z]\s*\^\s*\d/i.test(expression)
+      && !(expression.match(/[a-z]/gi) || []).some((c) => c.toLowerCase() !== variable); // 2x·e^(x^2) is not one
     const factored = polynomial ? await factorExpression(expression) : null;
     if (factored && !/no simpler factors/.test(factored.answer)) {
       return {
@@ -638,8 +662,8 @@ export async function simplifyExpression(expression) {
         answer: `${beautify(expression)} = ${factored.answer}`,
       };
     }
-    answer = beautify(expression);
-    steps = [`The expression ${beautify(expression)} is already in simplest form.`];
+    answer = beautify(withoutSparePowerBrackets(expression));
+    steps = [`The expression ${mark(beautify(expression))} is already in simplest form.`];
   }
 
   return {
@@ -649,6 +673,102 @@ export async function simplifyExpression(expression) {
     common_mistakes: cancelled ? CANCEL_MISTAKES : SIMPLIFY_MISTAKES,
     graph: generateAlgebraGraph(expression),
   };
+}
+
+// b^m / b^n with one base b (e or a number): the exponents are subtracted.
+// One step, or null when the expression is not of that shape.
+function sameBaseQuotient(expression, answer) {
+  const parts = splitTopLevel(String(expression), '/');
+  if (parts.length !== 2) return null;
+  const power = (t) => {
+    const m = stripOuterParens(t.trim()).match(/^(e|\d+(?:\.\d+)?)\^(.+)$/);
+    if (!m) return null;
+    const exponent = m[2].trim();
+    // The exponent is one token or one bracket: e^x, e^(2x), never e^2*x.
+    if (!/^[a-z0-9.]+$/i.test(exponent) && stripOuterParens(exponent) === exponent) return null;
+    return { base: m[1], exponent: stripOuterParens(exponent) };
+  };
+  const top = power(parts[0]);
+  const bottom = power(parts[1]);
+  if (!top || !bottom || top.base !== bottom.base) return null;
+  const lower = /[+\-]/.test(bottom.exponent.replace(/^-/, '')) || /^-/.test(bottom.exponent) ? `(${bottom.exponent})` : bottom.exponent;
+  const subtracted = beautify(`${top.base}^(${top.exponent} - ${lower})`);
+  const chain = [beautify(expression), subtracted, ...(subtracted.replace(/\s+/g, '') === String(answer).replace(/\s+/g, '') ? [] : [answer])];
+  return `The base is the same on the top and the bottom, so subtract the exponents (${mark('a^m/a^n = a^(m - n)')}): ${mark(chain.join(' = '))}.`;
+}
+
+// A divisor that is one power needs no brackets of its own: 1/((x^2 + 1)^2)
+// is 1/(x^2 + 1)^2, and 1/(x^2) is 1/x^2. Only that bracket is dropped, and
+// only when the expression parses to the same tree without it.
+function withoutSparePowerBrackets(expression) {
+  let text = String(expression);
+  for (let from = 0; ;) {
+    const open = text.indexOf('/(', from);
+    if (open < 0) break;
+    from = open + 2;
+    let depth = 0;
+    let close = -1;
+    let powers = 0;
+    let other = false;
+    for (let i = open + 1; i < text.length; i += 1) {
+      const c = text[i];
+      if (c === '(') depth += 1;
+      else if (c === ')') { depth -= 1; if (depth === 0) { close = i; break; } }
+      else if (depth === 1 && c === '^') powers += 1;
+      else if (depth === 1 && /[+\-*/,!]/.test(c)) other = true;
+    }
+    if (close < 0 || powers !== 1 || other || /^\s*[\^!]/.test(text.slice(close + 1))) continue;
+    const candidate = text.slice(0, open + 1) + text.slice(open + 2, close) + text.slice(close + 1);
+    if (sameUpToBrackets(candidate, text)) text = candidate;
+  }
+  return text;
+}
+
+// Two expressions that differ only in brackets a reader does not need:
+// 1/(x^2) and 1/x^2, (2x) + 1 and 2x + 1.
+function sameUpToBrackets(a, b) {
+  // exp(x) and e^x are one expression written two ways.
+  const shape = (t) => math.parse(String(t).replace(/(?<![a-z])exp\(/g, 'e^(')).transform((n) => (n.type === 'ParenthesisNode' ? n.content : n)).toString({ parenthesis: 'auto', implicit: 'show' }).replace(/\s+/g, '');
+  try { return shape(a) === shape(b); } catch { return false; }
+}
+
+// (a + b + …)/m with m a single term (a number, x, 4x, x^2): each term of the
+// numerator divided by m, then each fraction reduced, as the answer has it.
+// Null when the expression is not of that shape or the answer is not the
+// term-by-term quotient.
+async function termwiseDivision(expression, variable, answer) {
+  const parts = splitTopLevel(String(expression), '/');
+  if (parts.length !== 2) return null;
+  const [num, den] = parts.map((t) => stripOuterParens(t.trim()));
+  const monomial = new RegExp(`^-?(?:\\d+(?:\\.\\d+)?)?\\*?(?:${variable}(?:\\^\\d+)?)?$`);
+  if (!den || !monomial.test(den.replace(/\s+/g, '')) || /^-?0*$/.test(den)) return null;
+  const terms = splitTerms(num);
+  if (terms.length < 2 || terms.some((t) => /[()]/.test(t.signed) || /[a-z]{2,}/i.test(t.signed))) return null;
+  if (/[()]/.test(answer) || splitTerms(answer).length !== terms.length) return null;
+  try {
+    const Algebrite = await loadAlgebrite();
+    const wrapDen = /^(?:\d+(?:\.\d+)?|[a-z])$/i.test(den) ? beautify(den) : `(${beautify(den)})`;
+    const split = terms.map((t, i) => {
+      const body = beautify(t.signed.replace(/^[+-]/, ''));
+      const negative = t.signed.startsWith('-');
+      return `${i === 0 ? (negative ? '-' : '') : negative ? ' - ' : ' + '}${body}/${wrapDen}`;
+    }).join('');
+    if (!equivalentOrConstant(expression, answer, variable)) return null;
+    // Each quotient must be a term of the answer: the working shown is the
+    // working that gives it.
+    const answerTerms = splitTerms(answer).map((t) => t.signed.replace(/^\+/, ''));
+    for (const t of terms) {
+      const q = String(Algebrite.run(`simplify((${t.signed})/(${den}))`)).trim();
+      if (!q || /nil|error|stop/i.test(q)) return null;
+      if (!answerTerms.some((a) => equivalentOrConstant(q, a, variable))) return null;
+    }
+    return [
+      `Divide each term of the numerator by ${mark(beautify(den))}: ${mark(split)}.`,
+      'Reduce each fraction: cancel the factors the top and the bottom share.',
+    ];
+  } catch {
+    return null;
+  }
 }
 
 // N/D with polynomial N and D: each factored (Algebrite, degree ≤ 6), and the
@@ -695,22 +815,68 @@ async function expandPolynomial(expression, variable) {
       if (!out || /nil|error|stop/i.test(out)) throw new Error('expand failed');
       return out;
     };
-    const answer = beautify(expand(expression));
+    // Algebrite writes 5x/6 as 5/6*x; show it the textbook way.
+    const answer = beautify(expand(expression))
+      .replace(/(?<![\w^/.)])1\/(\d+)\*([a-z](?:\^\d+)?)(?![\w^(])/gi, '$2/$1')
+      .replace(/(?<![\w^/.)])(\d+)\/(\d+)\*([a-z](?:\^\d+)?)(?![\w^(])/gi, '$1$3/$2');
     if (!equivalentOrConstant(expression, answer, variable)) return null;
     const terms = splitTerms(expression);
     const multiplied = beautify(terms.map((t) => `(${t.signed.includes('(') ? expand(t.signed) : t.signed})`).join(' + ')
       .replace(/\(([^()]*)\)/g, '$1'));
     const steps = [];
+    // The same working the expand command shows: each bracket multiplied
+    // out term by term, then the pieces collected ((x + 2)(x − 3) was the
+    // one line "Multiply out the parentheses: x^2 − x − 6").
+    let working = null;
     if (expression.includes('(')) {
+      try { working = expandWorking(expression, Algebrite); } catch { working = null; }
+    }
+    if (working) {
+      steps.push(...working.steps);
+      if (working.pieces.length > 1) {
+        const pieces = working.pieces.map((p, i) => (splitTerms(p).length > 1 || (i > 0 && /^-/.test(p)) ? `(${beautify(p)})` : beautify(p))).join(' + ');
+        steps.push(`Put the pieces together and collect like terms: ${mark(`${pieces} = ${answer}`)}.`);
+      }
+    } else if (expression.includes('(')) {
       steps.push(`Multiply out the parentheses: ${multiplied}`);
       if (complexity(multiplied) !== complexity(answer)) steps.push(`Combine like terms: ${answer}`);
     } else {
-      steps.push(`${terms.length > 1 ? 'Combine like terms' : 'Simplify'}: ${answer}`);
+      const grouped = terms.length > 1 ? groupLikeTerms(terms, variable) : null;
+      steps.push(grouped
+        ? `Combine like terms, adding the coefficients of each power of ${mark(variable)}: ${mark(`${beautify(expression)} = ${grouped} = ${answer}`)}.`
+        : `${terms.length > 1 ? 'Combine like terms' : 'Simplify'}: ${answer}`);
     }
     return { answer, steps };
   } catch {
     return null;
   }
+}
+
+// 3x^2 + 2x − x^2 + 5x − 4 as (3 − 1)x^2 + (2 + 5)x − 4: the terms of each
+// power together, their coefficients in a bracket. Null when a term is not
+// c·x^k, or no power appears twice.
+function groupLikeTerms(terms, variable) {
+  const groups = new Map();
+  for (const t of terms) {
+    // c·x^k, with the number in front, underneath (x/2) or both (3x/4).
+    const m = t.signed.replace(/\s+/g, '').match(new RegExp(`^([+-]?)(\\d+(?:\\.\\d+)?|\\d+\\/\\d+)?\\*?(${variable}(?:\\^(\\d+))?)?(?:\\/(\\d+))?$`));
+    if (!m || (!m[2] && !m[3]) || (m[5] && /\//.test(m[2] || ''))) return null;
+    const k = m[3] ? Number(m[4] || 1) : 0;
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ negative: m[1] === '-', size: m[5] ? `${m[2] || '1'}/${m[5]}` : m[2] || '1' });
+  }
+  if (![...groups.values()].some((g) => g.length > 1)) return null;
+  const parts = [...groups.keys()].sort((a, b) => b - a).map((k) => {
+    const g = groups.get(k);
+    const power = k === 0 ? '' : k === 1 ? variable : `${variable}^${k}`;
+    if (g.length === 1) {
+      const body = power ? `${g[0].size === '1' ? '' : g[0].size}${power}` : g[0].size;
+      return { negative: g[0].negative, body };
+    }
+    const sum = g.map((c, i) => (i === 0 ? `${c.negative ? '-' : ''}${c.size}` : ` ${c.negative ? '-' : '+'} ${c.size}`)).join('');
+    return { negative: false, body: power ? `(${sum})${power}` : `(${sum})` };
+  });
+  return parts.map((p, i) => (i === 0 ? `${p.negative ? '-' : ''}${p.body}` : ` ${p.negative ? '-' : '+'} ${p.body}`)).join('');
 }
 
 // Normalized size of an expression for "is this actually simpler?" comparisons.
@@ -729,7 +895,10 @@ async function algebriteSimplify(expression, variable) {
     // Algebrite writes x/2 as 1/2*x; show it the textbook way.
     const pretty = beautify(out)
       .replace(/(?<![\w^/.)])1\/(\d+)\*([a-z](?:\^\d+)?)(?![\w^(])/gi, '$2/$1')
-      .replace(/(?<![\w^/.)])(\d+)\/(\d+)\*([a-z](?:\^\d+)?)(?![\w^(])/gi, '$1$3/$2');
+      .replace(/(?<![\w^/.)])(\d+)\/(\d+)\*([a-z](?:\^\d+)?)(?![\w^(])/gi, '$1$3/$2')
+      // exp(-x^2) is e^(-x^2) to a reader, as the input was typed.
+      .replace(/(?<![a-z])exp\(([a-z]|\d+)\)/gi, 'e^$1')
+      .replace(/(?<![a-z])exp\(((?:[^()]|\([^()]*\))+)\)/g, 'e^($1)');
     if (!equivalentOrConstant(expression, pretty, variable)) return null;
     return pretty;
   } catch {

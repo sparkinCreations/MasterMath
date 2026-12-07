@@ -221,10 +221,19 @@ factor by factor (`algebra/zeroProduct.js`); exponentials in a common base
 or by logs (`algebra/exponentialBases.js`); u = x^p
 (`algebra/powerSubstitution.js`); two square roots (`algebra/twoRadicals.js`);
 roots in a + b√n in exact arithmetic, a nested root undone (`algebra/surdRoots.js`);
+the unknown appearing once, each operation undone in turn from the outside
+in, every value exact and compared with the same step in doubles
+(`algebra/inverseOperations.js`: (e^x)^3 = 8, sqrt(ln(x)) = 2, 3^(x^2 - 1)
+= 10; a layer that cannot equal the other side is a proved "no real
+solution"); a constant that doubles get wrong (10^20 + 1 − 10^20 + 1) worked
+out exactly first (`exactConstants`), since every check by substitution is
+in doubles;
 the numeric scan last, saying it is a numeric answer and naming the hand
 method for the shape (a gap found there is a method to add, not a scan to
 keep); Algebrite roots checked for completeness against the degree,
-anything above degree 12 to `polynomialRoots`; simplification; factoring;
+anything above degree 12 to `polynomialRoots`; simplification, with its
+working (each term of a numerator divided, like terms grouped by power; a
+change of brackets alone is "already in simplest form"); factoring;
 expand multiplied out term by term, the binomial theorem from a fourth power
 (`expandWorking` in `algebra/expressions.js`)),
 `polynomialRoots` (exact reader, `factorByRationalRoots`, Sturm counting,

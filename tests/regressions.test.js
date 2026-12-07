@@ -1522,7 +1522,7 @@ test('a quotient-rule derivative never steps backward to an expanded form', asyn
 // ---------------------------------------------------------------------------
 
 test('absolute-value equations are solved by the two-case rule, with every candidate checked', async () => {
-  const r = await solveProblem('abs(2x-3) = 5', 'algebra');
+  const r = await solvePlain('abs(2x-3) = 5', 'algebra');
   assert.equal(r.answer, 'x = -1  or  x = 4');
   const work = r.steps.join('\n');
   assert.match(work, /\|2x - 3\| = 5 means the expression inside is either 5 or −5/);
@@ -1534,11 +1534,11 @@ test('absolute-value equations are solved by the two-case rule, with every candi
   assert.equal((await solveProblem('|x-4| = 0', 'algebra')).answer, 'x = 4');
   assert.equal((await solveProblem('|x| = 3', 'algebra')).answer, 'x = -3  or  x = 3');
   // Isolation first, a swapped side, exact fractions, and a non-linear inside.
-  const isolated = await solveProblem('2|x - 1| + 1 = 7', 'algebra');
+  const isolated = await solvePlain('2|x - 1| + 1 = 7', 'algebra');
   assert.equal(isolated.answer, 'x = -2  or  x = 4');
   assert.match(isolated.steps.join('\n'), /First isolate the absolute value.*\|x - 1\| = 3/);
   assert.equal((await solveProblem('5 = |3x + 2|', 'algebra')).answer, 'x = -7/3  or  x = 1');
-  const quad = await solveProblem('|x^2 - 4| = 5', 'algebra');
+  const quad = await solvePlain('|x^2 - 4| = 5', 'algebra');
   assert.equal(quad.answer, 'x = -3  or  x = 3');
   assert.match(quad.steps.join('\n'), /This case gives no real solution/);
 });
@@ -1595,7 +1595,10 @@ test('linear equations show the distribution and the combining of constants', as
   assert.equal(subtracted.steps[1], 'Combine like terms: -6x + 1 = 10');
   assert.equal(subtracted.answer, 'x = -3/2');
   const simplified = await solvePlain('simplify 3(x-2)+4', 'algebra');
-  assert.deepEqual(simplified.steps, ['Multiply out the parentheses: 3x - 6 + 4', 'Combine like terms: 3x - 2']);
+  assert.deepEqual(simplified.steps, [
+    'Distribute — the single term multiplies every term in the bracket: 3(x - 2) = 3·x + 3·(-2) = 3x - 6.',
+    'Put the pieces together and collect like terms: (3x - 6) + 4 = 3x - 2.',
+  ]);
 });
 
 // ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@
 // multiple of one power p; u is solved exactly, and x recovered from each u
 // (x = u³, x = 1/u, x = ±√u for u ≥ 0), each checked in the original.
 
-import { math, beautify, mark, loadAlgebrite, splitTerms } from '../solverUtils.js';
+import { math, beautify, mark, loadAlgebrite, splitTerms, decimalsAsFractions, realOddRoots } from '../solverUtils.js';
 import { solveWithAlgebriteRoots } from './polynomial.js';
 
 const gcdInt = (a, b) => (b === 0 ? Math.abs(a) : gcdInt(b, a % b));
@@ -46,13 +46,18 @@ function termsIn(expanded, v) {
 }
 
 export async function solvePolynomialInPower(equation, v) {
-  const [lhs, rhs] = String(equation).split('=');
+  // Decimals as the fractions they are: on 0.3 Algebrite turns to floating
+  // point, and the exponents with it.
+  const [lhs, rhs] = decimalsAsFractions(String(equation)).split('=');
   if (rhs === undefined) return null;
   if (/[a-z]{2,}/i.test(`${lhs}${rhs}`.replace(/\bsqrt\b/g, ''))) return null;
   const Algebrite = await loadAlgebrite();
   let expanded;
   try {
     expanded = String(Algebrite.run(`expand((${lhs}) - (${rhs}))`)).trim();
+    // expand() stops with "divide by zero" on a fraction beside a
+    // fractional power (x^(2/3) − 3/10·x^(1/3)); the sum as read is enough.
+    if (/stop/i.test(expanded)) expanded = String(Algebrite.run(`(${lhs}) - (${rhs})`)).trim();
   } catch { return null; }
   // Algebrite writes x^(−2) as 1/(x^2) and x^(−1) as 1/x: back to powers.
   expanded = expanded.replace(new RegExp(`(\\d+)?\\/\\(?${v}(?:\\^(\\d+))?\\)?(?![\\w^(])`, 'g'), (m, c, k) => `${c || 1}*${v}^(-${k || 1})`);
@@ -124,7 +129,8 @@ export async function solvePolynomialInPower(equation, v) {
   const [L, R] = [lhs, rhs];
   for (const r of roots) {
     let d;
-    try { d = Number(math.evaluate(`(${L}) - (${R})`, { [v]: r.value })); } catch { return null; }
+    // The real odd root of a negative number: (−1/8)^(1/3) is −1/2.
+    try { d = Number(math.evaluate(realOddRoots(`(${L}) - (${R})`), { [v]: r.value })); } catch { return null; }
     if (!(Math.abs(d) <= 1e-7 * (1 + Math.abs(r.value) ** 4))) return null;
   }
   roots.sort((a, b) => a.value - b.value);

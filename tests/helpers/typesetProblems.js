@@ -210,6 +210,14 @@ export const CONVERTED = [
   ['integrals', '∫ x^3*sqrt(x^2+1) dx'], ['integrals', '∫ x^3/sqrt(x^2+1) dx'], ['integrals', '∫ x^5*sqrt(1-x^2) dx'], ['integrals', '∫ x^3*(x^2+1)^5 dx'], ['integrals', '∫ (x^3+x)*(2x^2-3)^(1/3) dx'], ['integrals', '∫ 2x^3/(3*sqrt(9-4x^2)) dx'], ['integrals', '∫ x^3*sqrt(4-x^2/2) dx'],
   ['integrals', '∫ x*sec(x)^2 dx'], ['integrals', '∫ x*csc(x)^2 dx'], ['integrals', '∫ x*sec(x)*tan(x) dx'], ['integrals', '∫ x*csc(x)*cot(x) dx'], ['integrals', '∫ (2x+1)*sec(3x)^2 dx'], ['integrals', '∫ -x/sin(x/2)^2 dx'], ['integrals', '∫ (1-x)*sec(x)*tan(x) dx'], ['integrals', '∫_0^1 x*sec(x)^2 dx'],
   ['integrals', '∫_0^∞ x*e^(-x) dx'], ['integrals', '∫_0^∞ x^3*e^(-x^2) dx'], ['integrals', '∫_0^1 ln(x) dx'], ['integrals', '∫_2^∞ 1/(x^2-1) dx'], ['integrals', '∫_-∞^∞ 1/(x^2+1) dx'], ['integrals', '∫_0^1 x/sqrt(1-x^2) dx'], ['integrals', '∫_-1^1 1/x^2 dx'], ['integrals', '∫_-1^8 1/x^(1/3) dx'],
+  // December 2026, algebra pass: the unknown once, each operation undone in
+  // turn; a denominator in brackets cleared; simplify with its working.
+  ['algebra', '(e^x)^3 = 8'], ['algebra', 'e^(x^2) = 5'], ['algebra', 'sqrt(ln(x)) = 2'], ['algebra', '1/abs(x-1) = 3'], ['algebra', '2^(x^2) = 16'], ['algebra', '(x-2)^(-1) = 3'],
+  ['algebra', 'ln((e*x+1)^3) = 3'], ['algebra', 'log(x)/log(10)^2 = 1'], ['algebra', '3^(x^2-1) = 10'], ['algebra', '(sqrt(x)-1)^2 = 4'], ['algebra', 'sqrt(1 - e^x) = 2'], ['algebra', 'e^(x^2) = -1'],
+  ['algebra', '(x^2-1)^(3/2) = 8'], ['algebra', '4/(ln(x))^2 = 1'], ['algebra', 'abs(ln(x)) = 1'], ['algebra', 'ln(x^2+1) = 2'], ['algebra', 'e^(x^2) = 1'], ['algebra', '(2x+1)^(-2) = 4'], ['algebra', 'e^(1/x) = 2'],
+  ['algebra', '1/((x+1)*(x-1)) = 1'], ['algebra', '3/((x-1)*(x+2)) = 1'], ['algebra', 'x^(2/3) - 0.3*x^(1/3) - 0.4 = 0'], ['algebra', 'abs(x - sqrt(2)) = 1'], ['algebra', 'x^2 + x - 5 = 0'],
+  ['algebra', '(2x+4)/2'], ['algebra', '(2x^2 - 8)/(4x)'], ['algebra', '(x^2+1)/x'], ['algebra', '1/(x^2)'], ['algebra', '(x+2)(x-3)'], ['algebra', '2(x + 3) + 4x'], ['algebra', '3x^2 + 2x - x^2 + 5x - 4'], ['algebra', 'x/2 + x/3'], ['algebra', '(x+1)^2 - (x-1)^2'],
+  ['algebra', 'e^(2x)/e^x'], ['algebra', 'e^(x^2)/e^(x-1)'], ['algebra', '1/((x^2+1)^2)'], ['algebra', 'ln(((10^20+1-10^20+1)*x+1)^3) = 3'], ['algebra', 'x^2 = (10^20 + 1 - 10^20)/3'],
   // November 2026 review, round 2: constants in disguise, critical points
   // outside the domain, restrictions stated first.
   ['functions', 'sin(x)^2+cos(x)^2'], ['functions', 'tan(x)*cot(x)'], ['functions', 'cosh(x)^2-sinh(x)^2'], ['functions', '(x+1)^2-(x-1)^2-4x'], ['functions', 'x/x'],

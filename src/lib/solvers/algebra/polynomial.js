@@ -392,6 +392,21 @@ export function rootsBalance(rootsRaw, target, variable, equation = null) {
   return true;
 }
 
+// Is the variable under a division bar? Read off the parse tree: a pattern
+// on the text saw 1/(x − 1) but not 1/((x + 1)·(x − 1)), which went to the
+// numeric scan and came back as ±1.4142 for ±√2.
+export function variableInDenominator(text, variable) {
+  try {
+    let found = false;
+    math.parse(String(text)).traverse((n) => {
+      if (n.type === 'OperatorNode' && n.op === '/' && n.args[1].filter((s) => s.type === 'SymbolNode' && s.name === variable).length > 0) found = true;
+    });
+    return found;
+  } catch {
+    return new RegExp(`/\\s*\\(?[^()]*\\b${variable}\\b`).test(String(text));
+  }
+}
+
 export async function solveWithAlgebriteRoots(equation, variable) {
   try {
     const Algebrite = await loadAlgebrite();
@@ -418,7 +433,7 @@ export async function solveWithAlgebriteRoots(equation, variable) {
     // (September 2026 audit row G06.)
     let target = polynomial;
     const clearingSteps = [];
-    if (new RegExp(`/\\s*\\(?[^()]*\\b${variable}\\b`).test(polynomial)) {
+    if (variableInDenominator(polynomial, variable)) {
       const numerator = String(Algebrite.run(`numerator(rationalize(${polynomial}))`)).trim();
       if (numerator && !/stop|error|nil/i.test(numerator) && new RegExp(`\\b${variable}\\b`).test(numerator)) {
         target = numerator;

@@ -140,20 +140,25 @@ test('a log of a power of a linear expression: exact rationals only, written cor
   assert.equal((await solvePlain('ln((3-x)^3) = 3', 'auto')).answer, 'x = 3 - e (≈ 0.2817), where x < 3');
   assert.equal((await solvePlain('ln((2x/3+1)^3) = 3', 'auto')).answer, 'x = 3(e - 1)/2 (≈ 2.5774), where x > -3/2');
   assert.doesNotMatch((await solvePlain('ln((e*x+1)^3) = 3', 'auto')).answer, /\d{5,}\//);
-  assert.match((await solvePlain('ln((e*x+1)^3) = 3', 'auto')).answer, /^x ≈ 0\.6321/);
+  // Since 1.81.0 the root is exact, by undoing each operation in exact
+  // arithmetic: 1 − 1/e, not a decimal and not a fraction that approximates e.
+  assert.match((await solvePlain('ln((e*x+1)^3) = 3', 'auto')).answer, /^x = 1 - 1\/e \(≈ 0\.6321\)/);
   // A coefficient that rounds to a rational in floating point is not one:
-  // no exact root, and no exact edge, is claimed for it.
+  // the root keeps the coefficient as it is, never the rounded x = e − 1, and
+  // no exact edge is claimed for it.
   const near = await solvePlain('ln((x*(1+e/10^20)+1)^3) = 3', 'auto');
-  assert.match(near.answer, /^x ≈ 1\.7183/);
-  assert.doesNotMatch(near.answer, /e - 1|x > -1/);
+  assert.match(near.answer, /^x = \(e - 1\)\/\(1 \+ e\/100000000000000000000\) \(≈ 1\.7183\)/);
+  assert.doesNotMatch(near.answer, /^x = e - 1 |x > -1/);
   // Numbers alone can round too: 1 + 1/10^20 is 1 in floating point. The
-  // coefficients are read exactly, so the edge is exact and the root ≈.
+  // coefficients are read exactly, so the edge and the root are exact.
   const tiny = await solvePlain('ln((x*(1+1/10^20)+1)^3) = 3', 'auto');
-  assert.equal(tiny.answer, 'x ≈ 1.7183, where x > -100000000000000000000/100000000000000000001');
+  assert.equal(tiny.answer, 'x = 100000000000000000000(e - 1)/100000000000000000001 (≈ 1.7183), where x > -100000000000000000000/100000000000000000001');
   // Cancellation: (10^20 + 1 − 10^20 + 1) is 2 exactly, 1 in floating point.
-  // The exact path reads 2 (its candidate is (e − 1)/2); it never shows the
-  // rounded coefficient's x = e − 1.
-  assert.doesNotMatch((await solvePlain('ln(((10^20+1-10^20+1)*x+1)^3) = 3', 'auto')).answer, /^x = e - 1/);
+  // It was answered "No solution": the true root (e − 1)/2 failed a check
+  // done in floating point. The constant is now worked out exactly first.
+  const cancelled = await solvePlain('ln(((10^20+1-10^20+1)*x+1)^3) = 3', 'auto');
+  assert.equal(cancelled.answer, 'x = (e - 1)/2 (≈ 0.8591), where x > -1/2');
+  assert.match(cancelled.steps.join('\n'), /Work out the constant exactly first: 10\^20 \+ 1 - 10\^20 \+ 1 = 2\./);
   // Rounding merges −1 ± e^−40 with −1: declined honestly, not "No solution".
   const merged = await solvePlain('ln((x+1)^2) = -80', 'auto');
   assert.notEqual(merged.status, 'solved');

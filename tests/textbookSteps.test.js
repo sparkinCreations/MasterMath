@@ -312,3 +312,137 @@ test('an improper integral shows how its antiderivative is found', async () => {
   // ∫ln(x) dx lives where x > 0: no bars in a definite integral's working either.
   assert.ok((await stepsOf('∫_1^2 ln(x) dx', 'integrals')).includes('So F(x) = x*ln(x) - x (no +C: it would cancel in the subtraction).'));
 });
+
+test('the unknown once: each operation is undone in turn, exactly', async () => {
+  // These reached the numeric scan: a decimal, and "no step-by-step method".
+  const cube = await solvePlain('(e^x)^3 = 8', 'algebra');
+  assert.equal(cube.answer, 'x = ln(2) (≈ 0.6931)');
+  assert.deepEqual(cube.steps.slice(0, 4), [
+    'The variable appears once, so undo what is done to it one operation at a time, working from the outside in.',
+    'Take the cube root of both sides: e^x = 2',
+    'Take the natural logarithm of both sides (ln(e^u) = u): x = ln(2)',
+    'Solution: x = ln(2) (≈ 0.6931)',
+  ]);
+  for (const [problem, answer] of [
+    ['e^(x^2) = 5', 'x = -√(ln(5)) (≈ -1.2686)  or  x = √(ln(5)) (≈ 1.2686)'],
+    ['sqrt(ln(x)) = 2', 'x = e^4 (≈ 54.5982), where x > 0'],
+    ['1/abs(x-1) = 3', 'x = 2/3  or  x = 4/3, where x ≠ 1'],
+    ['2^(x^2) = 16', 'x = -2  or  x = 2'],
+    ['(x-2)^(-1) = 3', 'x = 7/3, where x ≠ 2'],
+    ['e^(1/x) = 2', 'x = 1/ln(2) (≈ 1.4427), where x ≠ 0'],
+    ['3^(x^2-1) = 10', 'x = -√(1 + log_3(10)) (≈ -1.7595)  or  x = √(1 + log_3(10)) (≈ 1.7595)'],
+    ['(x^2-1)^(3/2) = 8', 'x = -√5 (≈ -2.2361)  or  x = √5 (≈ 2.2361)'],
+    ['abs(ln(x)) = 1', 'x = 1/e (≈ 0.3679)  or  x = e (≈ 2.7183), where x > 0'], // crashed: "beyond what this solver can compute"
+    ['ln(x^2+1) = 2', 'x = -√(e^2 - 1) (≈ -2.5277)  or  x = √(e^2 - 1) (≈ 2.5277), where x^2 + 1 > 0'], // was -i*(1 - e^2)^(1/2) (≈ 2.5277)
+  ]) {
+    const r = await solvePlain(problem, 'algebra');
+    assert.equal(r.answer, answer, problem);
+    assert.ok(!r.steps.some((s) => /found numerically|crosses zero/.test(s)), `${problem}: still the numeric scan`);
+  }
+  // The working names each operation as a course does.
+  const work = async (p) => (await stepsOf(p, 'algebra')).join('\n');
+  assert.match(await work('2^(x^2) = 16'), /Write the other side as a power of 2, 16 = 2\^4; equal powers of the same base have equal exponents: x\^2 = 4/);
+  assert.match(await work('1/abs(x-1) = 3'), /An absolute value equal to 1\/3 means the inside is 1\/3 or -1\/3: x - 1 = 1\/3 or x - 1 = -1\/3/);
+  assert.match(await work('(x-2)^(-1) = 3'), /A negative power is a reciprocal, \(x - 2\)\^\(-1\) = 1\/\(x - 2\), so take the reciprocal of both sides: x - 2 = 1\/3/);
+  assert.match(await work('e^(x^2) = 1'), /A power is 0 only when its base is 0: x = 0/);
+  // A branch a layer cannot take is dropped with its reason, never squared away.
+  const half = await solvePlain('(sqrt(x)-1)^2 = 4', 'algebra');
+  assert.equal(half.answer, 'x = 9');
+  assert.ok(half.steps.includes('√x = -1 has no solution: a square root is never negative.'), half.steps.join(' | '));
+  // No solution is a proof, with the reason: these were "No solution was
+  // found, but this solver cannot show there is none".
+  for (const [problem, answer] of [
+    ['e^(x^2) = -1', 'No real solution (a power of e is always positive)'],
+    ['sqrt(ln(x)) = -2', 'No real solution (a square root is never negative)'],
+    ['sqrt(1 - e^x) = 2', 'No real solution (a power of e is always positive)'],
+  ]) {
+    const r = await solvePlain(problem, 'algebra');
+    assert.equal(r.status, 'solved', problem);
+    assert.equal(r.answer, answer, problem);
+  }
+  // Other methods keep their own equations: this one is tried last.
+  assert.match((await stepsOf('e^(2x) = 7', 'algebra'))[0], /^The variable appears once, in the exponent of/);
+  assert.match((await stepsOf('abs(2x-3) = 5', 'algebra'))[0], /^This is an absolute-value equation/);
+  assert.match((await stepsOf('sqrt(x+2) = 3', 'algebra'))[0], /^Isolate the radical/);
+  // Not this method's: the unknown twice, a trig function, a letter constant.
+  const { solveByInverseOperations } = await import('../src/lib/solvers/algebra/inverseOperations.js');
+  for (const eq of ['e^x = x + 2', 'sin(x^2) = 1/2', 'e^(a*x^2) = 5', 'x^x = 4', 'x = 3']) {
+    assert.equal(await solveByInverseOperations(eq, 'x'), null, eq);
+  }
+});
+
+test('a denominator in brackets is cleared, and a split root is one root', async () => {
+  // 1/((x + 1)(x − 1)) was missed by a pattern on the text and went to the scan: ±1.4142.
+  const r = await solvePlain('1/((x+1)*(x-1)) = 1', 'algebra');
+  assert.equal(r.answer, 'x = -√2  or  x = √2, where x ≠ -1, 1');
+  assert.ok(r.steps.some((s) => /^Multiply through by the denominators to clear the fractions: -x\^2 \+ 2 = 0$/.test(s)), r.steps.join(' | '));
+  // √21 was written √3√7, as Algebrite splits it over its prime factors.
+  assert.equal((await solvePlain('x^2 + x - 5 = 0', 'algebra')).answer, 'x = (-1 - √21)/2  or  x = (-1 + √21)/2');
+  assert.equal((await solvePlain('x^2 - 30 = 0', 'algebra')).answer, 'x = -√30  or  x = √30');
+  // u = x^(1/3) with decimal coefficients, and a negative u: both exact.
+  const u = await solvePlain('x^(2/3) - 0.3*x^(1/3) - 0.4 = 0', 'algebra');
+  assert.equal(u.answer, 'x = -1/8  or  x = 64/125');
+  assert.match(u.steps[0], /let u = x\^\(1\/3\)/);
+  assert.equal((await solvePlain('abs(x - sqrt(2)) = 1', 'algebra')).answer, 'x = -1 + √2  or  x = 1 + √2');
+});
+
+test('simplify shows its working', async () => {
+  assert.deepEqual(await stepsOf('(2x+4)/2', 'algebra'), [
+    'Original expression: (2x + 4)/2',
+    'Divide each term of the numerator by 2: 2x/2 + 4/2.',
+    'Reduce each fraction: cancel the factors the top and the bottom share.',
+    'Simplified form: x + 2',
+  ]); // was the one line "Multiply out the parentheses: x + 2"
+  assert.equal((await stepsOf('(2x^2 - 8)/(4x)', 'algebra'))[1], 'Divide each term of the numerator by 4x: 2x^2/(4x) - 8/(4x).');
+  assert.deepEqual(await stepsOf('3x^2 + 2x - x^2 + 5x - 4', 'algebra'), [
+    'Combine like terms, adding the coefficients of each power of x: 3x^2 + 2x - x^2 + 5x - 4 = (3 - 1)x^2 + (2 + 5)x - 4 = 2x^2 + 7x - 4.',
+  ]);
+  const sixths = await solvePlain('x/2 + x/3', 'algebra');
+  assert.equal(sixths.answer, '5x/6'); // was 5/6*x
+  assert.equal(sixths.steps[0], 'Combine like terms, adding the coefficients of each power of x: x/2 + x/3 = (1/2 + 1/3)x = 5x/6.');
+  // A product of brackets: the expand command's working, term by term.
+  assert.deepEqual(await stepsOf('(x+2)(x-3)', 'algebra'), [
+    'Multiply each term of the first bracket by each term of the second: (x + 2)(x - 3) = x·x + x·(-3) + 2·x + 2·(-3).',
+    'That is x^2 - 3x + 2x - 6; collect like terms: x^2 - x - 6.',
+  ]);
+  assert.deepEqual(await stepsOf('2(x + 3) + 4x', 'algebra'), [
+    'Distribute — the single term multiplies every term in the bracket: 2(x + 3) = 2·x + 2·3 = 2x + 6.',
+    'Put the pieces together and collect like terms: (2x + 6) + 4x = 6x + 6.',
+  ]);
+  // A bracket dropped is not a simplification, and a/(b·c) is not simpler as a/c/b.
+  const same = await solvePlain('1/(x^2)', 'algebra');
+  assert.equal(same.answer, '1/x^2'); // the same expression: nothing was simplified
+  assert.equal((await solvePlain('1/((x^2+1)^2)', 'algebra')).answer, '1/(x^2 + 1)^2');
+  assert.equal((await solvePlain('2*x*e^(x^2)', 'algebra')).answer, '2x*e^(x^2)'); // was 2x * e^x^2
+  assert.match(same.steps[0], /is already in simplest form/);
+  const chained = await solvePlain('(2x+3)/((x+1)*(x^2+4))', 'algebra');
+  assert.equal(chained.answer, '(2x + 3)/((x + 1)*(x^2 + 4))'); // was (2x + 3) / (x^2 + 4) / (x + 1)
+  assert.match(chained.steps[0], /is already in simplest form/);
+  // A real cancellation keeps its factoring.
+  assert.ok((await stepsOf('(x^2 - 9)/(x + 3)', 'algebra')).includes('Cancel the common factor (x + 3) from the top and the bottom.'));
+  // Powers of one base are divided by subtracting exponents: it was
+  // "Factor the numerator: e^(2x) = exp(2x)".
+  assert.deepEqual(await stepsOf('e^(2x)/e^x', 'algebra'), [
+    'Original expression: e^(2x)/e^x',
+    'The base is the same on the top and the bottom, so subtract the exponents (a^m/a^n = a^(m - n)): e^(2x)/e^x = e^(2x - x) = e^x.',
+    'Simplified form: e^x',
+  ]);
+  assert.equal((await solvePlain('e^(2x)/e^(-x)', 'algebra')).answer, 'e^(3x)');
+  assert.equal((await solvePlain('1/(e^(x^2))', 'algebra')).answer, 'e^(-x^2)'); // was 1 / e^x^2
+});
+
+test('a constant that floating point gets wrong is worked out exactly first', async () => {
+  // 10^20 + 1 − 10^20 is 1 exactly and 0 in doubles. The exact methods read
+  // it correctly already; the step says where the 1 comes from, and every
+  // check by substitution now sees the same number (round2Review has the
+  // case that was answered "No solution").
+  const one = await solvePlain('(10^20+1-10^20)*x = 3', 'algebra');
+  assert.equal(one.answer, 'x = 3');
+  assert.match(one.steps[0], /^Work out the constant exactly first: 10\^20 \+ 1 - 10\^20 = 1\./);
+  const third = await solvePlain('x^2 = (10^20 + 1 - 10^20)/3', 'algebra');
+  assert.equal(third.answer, 'x = -1/(√3)  or  x = 1/√3');
+  // A constant doubles get right is left as typed, with no extra step.
+  const plain = await solvePlain('2^10*x = 4', 'algebra');
+  assert.equal(plain.answer, 'x = 1/256');
+  assert.doesNotMatch(plain.steps.join('\n'), /Work out the constant exactly/);
+});

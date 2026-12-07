@@ -31,7 +31,7 @@ import {
 } from './solverUtils.js';
 import { equationGuidance } from './algebra/guidance.js';
 import { equationRestrictions } from './algebra/restrictions.js';
-import { solveWithAlgebriteRoots, rootsViaPolynomialRoot } from './algebra/polynomial.js';
+import { solveWithAlgebriteRoots, rootsViaPolynomialRoot, variableInDenominator } from './algebra/polynomial.js';
 import { solveAbsoluteValueEquation, solveViaRadicalIsolation } from './algebra/specialForms.js';
 import {
   solveSingleExponential,
@@ -47,6 +47,7 @@ import { rewriteToCommonBase, solveTwoPowers } from './algebra/exponentialBases.
 import { satisfiesEquation } from './algebra/rootsFormat.js';
 import { solvePolynomialInPower } from './algebra/powerSubstitution.js';
 import { solveTwoRadicals } from './algebra/twoRadicals.js';
+import { solveByInverseOperations } from './algebra/inverseOperations.js';
 import { nonzeroCondition, tidyCondition } from './algebra/undoOuter.js';
 import {
   factorExpression,
@@ -84,6 +85,9 @@ function divisionByZeroInEquation(expression) {
 // (x − 3)(x + 3)"): the expression as typed, then the form it became.
 function withWorkedExpression(result, expression) {
   if (!result || !Array.isArray(result.tips) || result.tips.length === 0 || result.status && result.status !== 'solved') return result;
+  // Nothing became anything: 1/(x^2) "already in simplest form" is not
+  // worked as "Here: 1/(x^2) = 1/x^2".
+  if ((result.steps || []).some((step) => /is already in simplest form/.test(String(step)))) return result;
   const typed = beautify(expression.replace(/^\s*(?:factor|expand|simplify)\s+/i, '').trim()).replace(/\bsqrt\((\d+)\)/g, '√$1').replace(/\bsqrt\(/g, '√(');
   const answer = String(result.answer || '').replace(/\s*\(≈[^)]*\)/, '').trim();
   const [whole, condition] = answer.split(/,\s*for\s+/);
@@ -300,6 +304,69 @@ function zeroCase(expression, condition, target) {
   }
 }
 
+// A constant that floating point gets wrong, 10^20 + 1 − 10^20 + 1: exactly
+// 2, but 1 in doubles, where the large terms swallow the small ones. Every
+// check by substitution is done in doubles, so ln(((10^20 + 1 − 10^20 + 1)x
+// + 1)^3) = 3 had its true root (e − 1)/2 rejected and was answered "No
+// solution" (found December 2026). Such a constant is worked out exactly
+// (whole numbers and fractions, by Algebrite) and written in its place.
+// Returns { equation, step }, or null when no constant needs it.
+async function exactConstants(expression) {
+  if (!/\d{16,}|\^\s*\(?\s*\d{2,}/.test(expression)) return null;
+  const sides = expression.split('=');
+  if (sides.length !== 2) return null;
+  const strip = (n) => (n.type === 'ParenthesisNode' ? strip(n.content) : n);
+  const arithmetic = (n) => {
+    const u = strip(n);
+    if (u.type === 'ConstantNode') return typeof u.value === 'number';
+    return u.type === 'OperatorNode' && ['+', '-', '*', '/', '^'].includes(u.op) && u.args.every(arithmetic);
+  };
+  try {
+    const Algebrite = await loadAlgebrite();
+    const found = [];
+    const rewritten = sides.map((side) => {
+      const tree = math.parse(side);
+      const replace = new Map();
+      const visit = (n) => {
+        if (arithmetic(n) && strip(n).type !== 'ConstantNode') {
+          const text = n.toString().replace(/\s+/g, '');
+          const float = n.evaluate();
+          // Nothing to compare with when the doubles overflow (10^(10^10)),
+          // and nothing Algebrite should be asked to write out.
+          if (typeof float !== 'number' || !Number.isFinite(float)) return;
+          const exact = String(Algebrite.run(text)).trim();
+          const m = exact.match(/^(-?\d+)(?:\/(\d+))?$/);
+          if (m) {
+            const value = Number(m[1]) / Number(m[2] || 1);
+            if (Math.abs(float - value) > 1e-12 * Math.max(1, Math.abs(value))) {
+              replace.set(n, exact);
+              found.push(`${beautify(strip(n).toString().replace(/\s*([\^/*])\s*/g, '$1'))} = ${exact}`);
+            }
+          }
+          return;
+        }
+        n.forEach((child) => visit(child));
+      };
+      visit(tree);
+      if (!replace.size) return side;
+      // A whole number takes the constant's place as it is; a negative one or
+      // a fraction keeps its brackets.
+      const written = (exact) => (/^\d+$/.test(exact) ? exact : `(${exact})`);
+      return tree.transform((n) => (replace.has(n) ? math.parse(written(replace.get(n))) : n)).toString({ implicit: 'show' }).replace(/\s+/g, '');
+    });
+    if (!found.length) return null;
+    // mathjs writes a number of 22 digits or more as 1e+21, which the
+    // engines read as 1·e + 21: leave such an equation as it was typed.
+    if (rewritten.some((side) => /\de[+-]?\d/.test(side))) return null;
+    return {
+      equation: rewritten.join('='),
+      step: `Work out the constant exactly first: ${found.map((f) => mark(f)).join(', ')}. (A calculator rounds numbers this far apart in size, and would get it wrong.)`,
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function solveEquation(expression, options = {}) {
   const variable = extractVariable(expression);
   let steps = [];
@@ -315,6 +382,12 @@ async function solveEquation(expression, options = {}) {
       hint: 'An equation needs an expression on both sides of "=".',
       tips: [`For example: ${mark('2x + 5 = 11')}, or ${mark('x^2 - 4 = 0')}.`],
     });
+  }
+
+  const exactRead = await exactConstants(expression);
+  if (exactRead) {
+    const inner = await solveEquation(exactRead.equation, options);
+    return Array.isArray(inner?.steps) && inner.steps.length ? { ...inner, steps: [exactRead.step, ...inner.steps] } : inner;
   }
 
   // One equation in two (or more) unknowns — "2x + 3y = 6", "y - 3 = 2x
@@ -566,7 +639,7 @@ async function solveEquation(expression, options = {}) {
   // candidate x = 2 rejected as extraneous; 1/x = 0 is "never 0" below.)
   if (!answer && isEquation(expression)) {
     const [lhs, rhs] = expression.split('=');
-    if (new RegExp(`/\\s*\\(?[^()]*\\b${variable}\\b`).test(expression) && !neverZeroSide(lhs.trim(), rhs.trim(), variable)) {
+    if (variableInDenominator(`(${lhs.trim()}) - (${rhs.trim()})`, variable) && !neverZeroSide(lhs.trim(), rhs.trim(), variable)) {
       const Algebrite = await loadAlgebrite();
       let numerator = '';
       let difference = '';
@@ -591,6 +664,21 @@ async function solveEquation(expression, options = {}) {
   if (!answer && isEquation(expression)) {
     const viaProduct = await solveZeroProduct(expression, variable, (eq) => solveEquation(eq, { ...options, internal: true }));
     if (viaProduct) ({ steps, answer, solutions } = viaProduct);
+  }
+
+  // 2e. The unknown appears once, (e^x)^3 = 8 or sqrt(ln(x)) = 2: each
+  // operation around it undone in turn, exactly (December 2026).
+  if (!answer && isEquation(expression)) {
+    const viaInverse = await solveByInverseOperations(expression, variable);
+    if (viaInverse) ({ steps, answer, solutions } = viaInverse);
+  }
+
+  // 2e'. A real root written in Algebrite's complex-looking form,
+  // ±i·(1 − e²)^(1/2) for ±√(e² − 1) in ln(x² + 1) = 2 (its decimals were
+  // paired with the wrong signs): the same roots by inverse operations.
+  if (answer && /(?<![a-z])i\*/.test(answer) && solutions.length > 0 && solutions.every(Number.isFinite) && isEquation(expression)) {
+    const viaInverse = await solveByInverseOperations(expression, variable);
+    if (viaInverse && viaInverse.solutions.length === solutions.length) ({ steps, answer, solutions } = viaInverse);
   }
 
   // 3. Numeric root-finding — last resort.

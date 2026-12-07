@@ -340,7 +340,7 @@ export function solveSingleExponential(equation, variable) {
         if (constant(value) === 0) return null;
         value = op('/', 'divide', other, value);
         node = b;
-        lines.push([`Take the reciprocal of both sides, then multiply by ${mark(k)}`, node, value]);
+        lines.push([String(k).trim() === '1' ? 'Take the reciprocal of both sides' : `Take the reciprocal of both sides, then multiply by ${mark(k)}`, node, value]);
       }
     } else {
       return null;

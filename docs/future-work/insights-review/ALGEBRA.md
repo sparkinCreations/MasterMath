@@ -853,3 +853,59 @@ Example: `2^(x+1) = 3^x`
 1. Bringing down only part of an exponent: ln(2^(x + 1)) is (x + 1)·ln(2), not x + 1·ln(2).
 2. Cancelling the logarithms: ln(2)/ln(3) is not 2/3, and ln(3) − ln(2) is ln(3/2), not ln(1).
 
+
+## Added in 1.81.0: the unknown appears once
+
+Equations such as `(e^x)^3 = 8` and `sqrt(ln(x)) = 2` were answered by the
+numeric scan, under the linear list. They are now solved by undoing each
+operation in turn (`algebra/inverseOperations.js`), with this list. The
+second insight is read from the student's own steps: the chain of equations
+from the one typed to the answer, with "or" between branches, and ", which
+has no solution" when a layer cannot equal the other side.
+
+### Inverse operations, one branch
+
+Example: `(e^x)^3 = 8`
+
+**Key Insights** (5)
+
+1. When the variable appears once, the equation is a chain of operations done to x: undo them in reverse order, the last one done first, and do the same to both sides each time.
+2. Here: (e^x)^3 = 8, then e^x = 2, then x = ln(2).
+3. Each operation has its inverse: a power and its root, e^u and ln(u); a reciprocal undoes itself. Undoing an even power or an absolute value gives two values, one positive and one negative.
+
+   *— Show more —*
+4. Before undoing a layer, ask whether it can equal the other side: a square root, an absolute value and an even power are never negative, and e^u is always positive. When it cannot, that branch has no solution.
+5. Keep each value exact until the end (ln(2), √5, e^4) and round only the final answer.
+
+**Common Mistakes** (3)
+
+1. Undoing the operations in the wrong order: in (e^x)^3 = 8 the cube is undone first, then the exponential.
+2. Keeping only the positive root: x^2 = ln(5) gives x = √(ln(5)) and x = −√(ln(5)).
+3. Taking the logarithm of a negative number or of 0: e^u = −3 has no real solution.
+
+### Inverse operations, two branches
+
+Example: `1/abs(x-1) = 3`
+
+The same list; the second insight follows both branches:
+
+2. Here: 1/|x - 1| = 3, then |x - 1| = 1/3, then x - 1 = 1/3 or x - 1 = -1/3, then x = 4/3 or x = 2/3.
+
+### Inverse operations, no solution
+
+Example: `sqrt(ln(x)) = -2`
+
+The list without a worked chain (there is nothing to undo: the outermost
+layer already cannot equal the other side), so the general statements move
+up one place and insight 4 above is the third shown.
+
+### What was checked
+
+- Where each statement holds: "never negative" is said of a square root, an
+  absolute value and an even power (of a real number), and "always positive"
+  of e^u; an odd power is not in the list, and the method takes one real
+  root for it.
+- The first mistake names its own example in full, so it reads correctly
+  under any problem.
+- No source is cited: these are the standard inverse-operation rules, not a
+  named idea from one text.
