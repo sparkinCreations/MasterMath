@@ -284,7 +284,14 @@ whole, never "dx = du/…"; an integral in the new letter that needs by parts
 is worked under w; x times a root of a polynomial of degree ≥ 2 is u = that
 polynomial, tried before any trigonometric substitution) / a polynomial times a
 root of a linear inside, P(x)·(ax + b)^r, by u = ax + b with x written in u
-(`integratePolynomialTimesLinearPower`) / `byPartsSolver` /
+(`integratePolynomialTimesLinearPower`) / an odd polynomial times a power of
+a·x² + b (x³·√(x² + 1)) by u = a·x² + b with x² written in u
+(`integrals/quadraticPower.js`) / c·xⁿ by the power rule with its n shown,
+read by `monomialPower`, which checks the shape on the parse tree before it
+asks Algebrite: simplify() on every term ground for 85 s on a rational
+function / `byPartsSolver` (a linear factor times sec², csc², sec·tan or
+csc·cot is by parts with a table dv, `integrals/tableParts.js`: Algebrite
+has no sec) /
 `trigSubstitutionSolver` (√(a² − b²x²); x^m·(x² ± a²)^(k/2) and
 x^m·(a² − x²)^(k/2) by x = a·tan θ / a·sec θ / a·sin θ, worked in θ and
 turned back with the triangle) / `trigPowerSolver` (sin^m·cos^n
@@ -302,7 +309,10 @@ coefficients at the root) /
 form substitutions u = eˣ and x = u² / a power of a linear inside,
 c·(ax + b)^r, by u = ax + b in its own form (`integrals/linearPower.js`) /
 definite (the antiderivative's own working shown, each bound substituted,
-then the subtraction; the value never depends on the form shown) / improper;
+then the subtraction; the value never depends on the form shown; a negative
+constant inside a logarithm is written with its sign changed,
+`tidyConstantLogs`) / improper (the same working shown, `antiderivativeLines`;
+the limit is taken on the simplified form, as before);
 a definite integral with no antiderivative found is estimated numerically and
 said to be: two step sizes must agree, an infinite range must settle), `requestSolver` (one thing asked in words, read by
 `readRequestPhrases` in `api/requests.js` and dispatched by `solveRequest`: the

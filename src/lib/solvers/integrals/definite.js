@@ -16,6 +16,7 @@ import {
 import { parseMathExpression } from '../../mathParser.js';
 import { workedAntiderivative } from './terms.js';
 import { definiteWithConstants } from './definiteConstants.js';
+import { dropBarsOnIntegrandLogs } from './display.js';
 import {
   refuseDefinite,
   isInfiniteBound,
@@ -26,6 +27,7 @@ import {
   exactValueToRaw,
   formatExactValue,
   evalAntiderivAt,
+  tidyConstantLogs,
   eqOrApprox,
   generateDefiniteGraph,
   nameConstant,
@@ -297,6 +299,7 @@ export async function solveDefiniteIntegral(parsed) {
     }
     const hasAntideriv = F && !isAlgebriteFailure(F) && !/integral/i.test(F);
 
+    exactRaw = tidyConstantLogs(Algebrite, exactRaw);
     const exactDisplay = formatExactValue(exactRaw);
     const isCleanValue = /^-?\d+$/.test(exactRaw.replace(/\s/g, ''));
     const approx = formatNumber(exactValue);
@@ -306,7 +309,7 @@ export async function solveDefiniteIntegral(parsed) {
 
     const steps = [`Evaluate the definite integral ${mark(notation)}.`];
     if (hasAntideriv) {
-      const shownF = lnify(F);
+      const shownF = dropBarsOnIntegrandLogs(lnify(F), integrand);
       // A bound typed in brackets is named without them: F(π/2), not F((π/2)).
       const [upperName, lowerName] = [stripOuterParens(upperLabel), stripOuterParens(lowerLabel)];
       if (working && working.steps.length === 1 && working.direct) {

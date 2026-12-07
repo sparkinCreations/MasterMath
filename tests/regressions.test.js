@@ -1478,15 +1478,16 @@ test('integration methods are named from the integrand, never "Power rule" as a 
     assert.match(r.answer, answer, input);
     const work = r.steps.join('\n');
     assert.match(work, method, input);
-    assert.doesNotMatch(work, /\(Power rule\)/, `${input}: mislabeled as the power rule`);
+    assert.doesNotMatch(work, /\(Power rule\)|Power rule with n = /, `${input}: mislabeled as the power rule`);
     assert.doesNotMatch(r.tips.join('\n'), /^Power rule/, `${input}: power-rule tip`);
   }
   // Positivity note only where the log argument is always positive.
   assert.match((await solvePlain('∫ x/(x^2+1) dx', 'integrals')).steps.join('\n'), /x\^2 \+ 1 > 0 for every x, the absolute-value bars/);
   assert.doesNotMatch((await solvePlain('∫ 3x^2/(x^3+7) dx', 'integrals')).steps.join('\n'), /absolute-value bars/);
   // Genuine power-rule integrals keep the label; unknown table results are named honestly.
-  assert.match((await solvePlain('∫ x^2 dx', 'integrals')).steps[1], /\(Power rule\)/);
-  assert.match((await solvePlain('∫ 5x dx', 'integrals')).steps[1], /\(Power rule\)/);
+  // (Since December 2026 the line names its n: "Power rule with n = 2".)
+  assert.match((await solvePlain('∫ x^2 dx', 'integrals')).steps[1], /^Power rule with n = 2 /);
+  assert.match((await solvePlain('∫ 5x dx', 'integrals')).steps[1], /^Power rule with n = 1 /);
   assert.match((await solvePlain('∫ 1/(x^2-1) dx', 'integrals')).steps[1], /partial|factors into distinct linear factors/i);
   assert.match((await solvePlain('∫ 1/(x^2+1) dx', 'integrals')).steps.join('\n'), /arctan/);
   // The first tip follows the rule that was used.

@@ -27,7 +27,14 @@ export function buildPerTermSteps(expression, terms, perTerm, variable, total, c
   const multi = terms.length > 1;
   if (multi) steps.push('Apply the sum rule: integrate each term separately, then add the results.');
 
+  // The power rule is stated once, with the first term that uses it.
+  const formula = ` (${mark(`∫${variable}^n d${variable} = ${variable}^(n+1)/(n+1)`)})`;
+  let stated = false;
   perTerm.forEach((res, i) => {
+    if (res.label === 'Power rule' && res.steps.length === 1 && res.steps[0].includes(formula)) {
+      if (stated) res = { ...res, steps: [res.steps[0].replace(formula, '')] };
+      stated = true;
+    }
     if (multi) {
       const suffix = res.method === 'byparts' ? ' by parts' : res.method === 'substitution' ? ' by substitution' : res.method === 'trig substitution' ? ' by trigonometric substitution' : '';
       steps.push(`Term ${i + 1} — ${mark(`∫(${beautify(res.term)}) d${variable}`)}${suffix}:`);
