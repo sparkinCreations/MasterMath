@@ -18,16 +18,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   an outside review; the same class swept:
   - the size beside a tiny exact fraction is the fraction's own
     (`0.1+0.2-0.3+2^-60` showed 5.6379 × 10^-17 beside 1/2^60);
-  - a sum with a root or a function whose terms cancel to rounding error
-    (`sqrt(2)^2 - 2` was `≈ 4.4409 × 10^-16`) is answered `≈ 0` and said to
-    be within rounding error, never given that leftover as its value.
+  - a sum with a root or a function whose terms cancel is read against the
+    rounding error of the calculation (about 2^-53 of the terms per
+    operation). Within it (`sqrt(2)^2 - 2`, which was `≈ 4.4409 × 10^-16`)
+    the answer is `≈ 0`, said to be within rounding error; above it
+    (`sqrt(2) - 1.414213562373`) the estimate stays, with only the digits
+    the cancellation left: `≈ 9.5 × 10^-14`, "about 2 significant digits
+    are reliable".
 - **Graph descriptions: touching is not crossing** — the text description
   said "Crosses the x-axis" for every x-intercept, so `x^2`, `x^(2/3)`,
-  `(x-1)^2` and `abs(x)` "crossed" at their minimum. A local extremum on
-  the axis now reads "Touches the x-axis at x = 0 without crossing it", the
-  start of a domain "Meets the x-axis at the domain endpoint", and any
-  other intercept "x-intercept at …". `cos(x) + 1`, which marks no
-  intercepts in the window, now has its touch points described.
+  `(x-1)^2` and `abs(x)` "crossed" at their minimum. An intercept that is
+  also a local extremum now reads "Touches the x-axis at x = 0 without
+  crossing it", the start of a domain "Meets the x-axis at the domain
+  endpoint", and any other intercept "x-intercept at …". A touch needs a
+  proved root: an extremum that is only close to the axis is not one.
+  `cos(x) + 1` now marks its touch points as intercepts on the graph.
+- **A near miss is not an x-intercept** — `x^2 + 10^-10` stays above the
+  axis and was given "x-intercept at x ≈ 0". A polynomial's intercepts are
+  now only the roots the exact root finder proves.
 - **∫ sin(x²) dx** — the antiderivative "can be expressed in terms of the
   Fresnel S function (with the variable rescaled)", not "is" it: the
   standard S(x) integrates sin(πt²/2). Same for cos(x²) and Fresnel C.

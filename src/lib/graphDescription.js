@@ -71,17 +71,20 @@ export function describeGraphFeatures(functionData) {
 
   // Intercepts
   const xInts = Array.isArray(ann.intercepts) ? ann.intercepts.filter((p) => Number.isFinite(p?.x)) : [];
-  // A local extremum of height 0 touches the axis and turns back: the curve
-  // does not change sign there, so it is never said to cross (x^2, |x| and
-  // x^(2/3) "crossed" at 0; 1.79.1). Such a point counts whether or not the
-  // solver also listed it as an intercept (cos(x) + 1 lists none in the
-  // window). An endpoint of the domain is where the curve starts. Any other
-  // intercept is named without a claim about the sign on either side.
+  // An intercept that is also a local extremum touches the axis and turns
+  // back: the curve does not change sign there, so it is never said to cross
+  // (x^2, |x| and x^(2/3) "crossed" at 0; 1.79.1). The evidence is the
+  // solver's intercept, proved a root: an extremum that is merely close to
+  // the axis (x^2 + 10^-10) is not one, and an intercept the solver could
+  // not prove is named without the claim. An endpoint of the domain is
+  // where the curve starts. Any other intercept is named without a claim
+  // about the sign on either side.
   const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
   const onAxis = (e) => Math.abs(e.y) <= 1e-9;
-  const touchXs = extrema.filter(onAxis).map((e) => e.x).sort((a, b) => a - b);
-  const startXs = endpoints.filter(onAxis).map((e) => e.x);
-  const plainXs = xInts.map((p) => p.x).filter((x) => ![...touchXs, ...startXs].some((t) => near(t, x)));
+  const at = (group) => (p) => !p.unproved && group.some((e) => onAxis(e) && near(e.x, p.x));
+  const touchXs = xInts.filter(at(extrema)).map((p) => p.x);
+  const startXs = xInts.filter(at(endpoints)).map((p) => p.x);
+  const plainXs = xInts.map((p) => p.x).filter((x) => ![...touchXs, ...startXs].includes(x));
   const xs = (values) => list(values.map((x) => `x = ${fmt(x)}`));
   if (plainXs.length) {
     features.push(`${plural(plainXs.length, "x-intercept", "x-intercepts")} at ${xs(plainXs)}.`);

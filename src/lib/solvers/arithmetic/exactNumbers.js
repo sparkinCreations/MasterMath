@@ -252,12 +252,20 @@ function exactZeroSolution(original, exactResult, result) {
   };
 }
 
-// A sum or difference whose float result is lost in its own rounding error:
-// the terms are at least 10^13 times the result, and a double keeps about 16
-// digits. Read off the top of the tree (through brackets and a sign) only.
-// Returns the size of the terms, or null. √2² − 2 was answered
-// ≈ 4.4409 × 10^-16, the rounding error of √2² itself (1.79.1).
-export function cancellationScale(expr, result) {
+// A sum or difference whose leading digits cancel, read off the top of the
+// tree (through brackets and a sign) only. A double keeps about 16 digits
+// and each operation rounds by up to half a unit in the last place, so the
+// result carries an error of about (operations) × 2^-53 × (size of the
+// terms). Returns { scale, bound, digits }: the size of the terms, that
+// error, and how many significant digits of the result stand clear of it
+// (0: the result is within the error and cannot be told from 0). Null when there is no
+// cancellation to speak of.
+//
+// √2² − 2 was answered ≈ 4.4409 × 10^-16, the rounding error of √2² itself
+// (1.79.1). The first cut called anything under 10^-13 of the terms "≈ 0",
+// which hid √2 − 1.414213562373 ≈ 9.5 × 10^-14, a real difference with two
+// good digits (outside review, December 2026).
+export function cancellation(expr, result) {
   if (typeof result !== 'number' || !Number.isFinite(result) || result === 0) return null;
   let node;
   try {
@@ -272,28 +280,68 @@ export function cancellationScale(expr, result) {
   try {
     const sizes = node.args.map((a) => a.evaluate()).map((v) => (typeof v === 'number' ? Math.abs(v) : NaN));
     const scale = Math.max(...sizes);
-    return Number.isFinite(scale) && Math.abs(result) < 1e-13 * scale ? scale : null;
+    if (!Number.isFinite(scale) || scale === 0) return null;
+    let operations = 0;
+    node.traverse((n) => { if (n.type !== 'ParenthesisNode') operations += 1; });
+    const bound = operations * 2 ** -53 * scale;
+    // Within the error: no digit is known. Above it: at least the first.
+    const digits = Math.abs(result) <= bound ? 0 : Math.max(1, Math.floor(Math.log10(Math.abs(result) / bound)));
+    // Every digit the answer shows is clear of the error: nothing to say.
+    if (digits > getSettings().decimalPlaces) return null;
+    return { scale, bound, digits };
   } catch {
     return null;
   }
 }
 
-export function roundingNoiseSolution(original, result, scale) {
+// m × 10^k with m to a given number of significant digits.
+function scientificTo(v, digits) {
+  let k = Math.floor(Math.log10(Math.abs(v)));
+  let m = (v / 10 ** k).toFixed(digits - 1);
+  if (Math.abs(Number(m)) >= 10) {
+    k += 1;
+    m = (v / 10 ** k).toFixed(digits - 1);
+  }
+  return `${m} × 10^${k}`;
+}
+
+export function cancellationSolution(original, result, { scale, digits }) {
   const residue = scientific(result);
+  const size = numText(scale).replace(/^≈ /, '');
+  const tips = [
+    `When nearly equal numbers are subtracted, the leading digits cancel and only the last few are left, with the rounding error: ${mark('√2^2 − 2')} is exactly ${mark('0')}, yet a calculator shows ${mark('4.4409 × 10^-16')}.`,
+    'To get the exact value, simplify by hand first: undo a root with its power, or write each decimal as a fraction.',
+  ];
+  if (digits < 1) {
+    return {
+      steps: [
+        `Evaluate: ${asMath(original)}`,
+        `The terms cancel: each is about ${mark(size)} in size, and the decimal calculation leaves ${mark(residue)}.`,
+        `A decimal calculation keeps about 16 significant digits, so a leftover this small beside terms this size is no larger than its own rounding error: it cannot be told from ${mark('0')}.`,
+        `Final answer: ${mark('≈ 0')}`,
+      ],
+      answer: `≈ 0 (the terms cancel to within rounding error; the decimal calculation leaves ${residue})`,
+      tips,
+      common_mistakes: [
+        `Reporting the leftover ${mark(residue)} as the value: it is the size of the rounding error, not a digit of the answer.`,
+      ],
+      graph: null,
+    };
+  }
+  const kept = scientificTo(result, digits);
+  const agree = Math.round(Math.log10(scale / Math.abs(result)));
   return {
     steps: [
       `Evaluate: ${asMath(original)}`,
-      `The terms cancel: each is about ${mark(numText(scale).replace(/^≈ /, ''))} in size, and the decimal calculation leaves ${mark(residue)}.`,
-      `A decimal calculation keeps about 16 significant digits, so a leftover this small beside terms this size is its own rounding error: it cannot be told from ${mark('0')}.`,
-      `Final answer: ${mark('≈ 0')}`,
+      `The terms nearly cancel: each is about ${mark(size)} in size and they agree in their first ${agree} digits, and the decimal calculation leaves ${mark(residue)}.`,
+      `A decimal calculation keeps about 16 significant digits and ${agree} of them cancelled, so only about ${digits} significant ${digits === 1 ? 'digit' : 'digits'} of the difference ${digits === 1 ? 'is' : 'are'} reliable: the rest is rounding error.`,
+      `Final answer: ${mark(`≈ ${kept}`)}`,
     ],
-    answer: `≈ 0 (the terms cancel to within rounding error; the decimal calculation leaves ${residue})`,
-    tips: [
-      `When nearly equal numbers are subtracted, the leading digits cancel and only rounding error may be left: ${mark('√2^2 − 2')} is exactly ${mark('0')}, yet a calculator shows ${mark('4.4409 × 10^-16')}.`,
-      'To decide whether such a result is exactly 0, simplify by hand first: undo a root with its power, or write each decimal as a fraction.',
-    ],
+    answer: `≈ ${kept} (only about ${digits} significant ${digits === 1 ? 'digit is' : 'digits are'} reliable: the leading digits cancel)`,
+    tips,
     common_mistakes: [
-      `Reporting the leftover ${mark(residue)} as the value: it is the size of the rounding error, not a digit of the answer.`,
+      `Copying every digit of ${mark(residue)}: after the cancellation only about ${digits} ${digits === 1 ? 'is' : 'are'} reliable.`,
+      `Rounding the difference to ${mark('0')}: it is small, but it is not ${mark('0')}.`,
     ],
     graph: null,
   };

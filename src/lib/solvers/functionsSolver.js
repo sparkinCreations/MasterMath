@@ -207,7 +207,13 @@ export async function solveFunctions(expression) {
             // the distinction, the marker just shows where the value is.
             ...features.endpointExtrema.map((e) => ({ x: e.x, y: e.y, kind: e.kind, endpoint: true, absolute: e.absolute })),
           ],
-          intercepts: features.xIntercepts.list.map((r) => ({ x: r.numeric, y: 0 })),
+          intercepts: [
+            ...features.xIntercepts.list.map((r) => ({ x: r.numeric, y: 0, ...(r.unproved ? { unproved: true } : {}) })),
+            // A wave that touches the axis (cos(x) + 1) has its intercepts
+            // as a pattern in n, proved from its amplitude and shift; the
+            // ones in the window are its extrema of height 0.
+            ...(features.wave?.intercepts?.touches ? features.extrema.filter((e) => Math.abs(e.y) < 1e-9).map((e) => ({ x: e.x, y: 0 })) : []),
+          ],
           yIntercept: features.yIntercept,
           verticalAsymptotes: features.verticalAsymptotes,
           holes: features.holes.map((h) => ({ x: h.x, y: h.y })),

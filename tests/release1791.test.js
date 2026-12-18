@@ -22,8 +22,8 @@ test('the size beside a tiny exact fraction is the fraction\'s own', async () =>
   assert.equal((await solvePlain('2^100', 'other')).answer, '1267650600228229401496703205376 (≈ 1.2677 × 10^30)');
 });
 
-test('terms that cancel to rounding error are said to, not given as a value', async () => {
-  for (const p of ['sqrt(2)^2 - 2', '-(sqrt(3)^2 - 3)']) {
+test('terms that cancel within the rounding error are said to, not given as a value', async () => {
+  for (const p of ['sqrt(2)^2 - 2', '-(sqrt(3)^2 - 3)', 'sqrt(2)*sqrt(2) - 2']) {
     const r = await solvePlain(p, 'other');
     assert.match(r.answer, /^≈ 0 \(the terms cancel to within rounding error/, p);
     assert.match(r.steps.join(' '), /cannot be told from 0/, p);
@@ -31,6 +31,22 @@ test('terms that cancel to rounding error are said to, not given as a value', as
   // A small value that is not a cancellation keeps its size.
   assert.equal((await solvePlain('e^-40', 'other')).answer, '≈ 4.2484 × 10^-18');
   assert.equal((await solvePlain('sqrt(2)^2 - 2 + 1', 'other')).answer, '1');
+});
+
+// Outside review of 1.79.1: a cutoff at 10^-13 of the terms called these
+// "≈ 0". They are real differences above the rounding error, so the
+// estimate stays, with only the digits the cancellation left.
+test('a small difference above the rounding error keeps its nonzero estimate', async () => {
+  // √2 − 1.414213562373 = 9.50488… × 10^-14
+  const a = await solvePlain('sqrt(2) - 1.414213562373', 'other');
+  assert.match(a.answer, /^≈ 9\.5 × 10\^-14 \(only about 2 significant digits are reliable/);
+  assert.doesNotMatch(a.answer, /≈ 0 /);
+  assert.match(a.steps.at(-1), /^Final answer: ≈ 9\.5 × 10\^-14$/);
+  // √2 − 1.41421356237309 = 5.0488… × 10^-15; π − 3.14159265358979 = 3.2385… × 10^-15
+  assert.match((await solvePlain('sqrt(2) - 1.41421356237309', 'other')).answer, /^≈ 5 × 10\^-15 \(only about 1 significant digit is reliable/);
+  assert.match((await solvePlain('pi - 3.14159265358979', 'other')).answer, /^≈ 3 × 10\^-15 \(only about 1 significant digit is reliable/);
+  // Few digits cancel: every digit shown is good, nothing is said.
+  assert.equal((await solvePlain('sqrt(2) - 1.41421', 'other')).answer, '≈ 3.5624 × 10^-6');
 });
 
 test('a graph that touches the x-axis is not said to cross it', async () => {
@@ -48,6 +64,25 @@ test('a graph that touches the x-axis is not said to cross it', async () => {
   // The start of a domain is neither.
   assert.match(await describe('sqrt(x)'), /Meets the x-axis at the domain endpoint x = 0\./);
   assert.match(await describe('x^2-4'), /x-intercepts at x = -2 and x = 2\./);
+  assert.match(await describe('(x^2-3)^2'), /Touches the x-axis at x = -1\.732 and x = 1\.732 without crossing it\./);
+});
+
+// Outside review of 1.79.1: an extremum within 10^-9 of the axis was said to
+// touch it. A touch needs a proved root.
+test('a near miss is neither an intercept nor a touch', async () => {
+  for (const p of ['x^2+10^-10', 'x^2+0.0000000001', 'cos(x)+1.0000000001']) {
+    const r = await solvePlain(p, 'functions');
+    assert.match(r.answer, /no x-intercepts/, p);
+    assert.deepEqual(r.graph.annotations.intercepts, [], p);
+    assert.doesNotMatch(describeGraph(r.graph), /Touches|x-intercept|Crosses the x-axis/, p);
+  }
+  // An extremum on the axis with no proved intercept beside it: no claim.
+  const graph = { points: [{ x: 0, y: 1e-10 }], annotations: { extrema: [{ x: 0, y: 1e-10, kind: 'min' }], intercepts: [] } };
+  assert.doesNotMatch(describeGraph(graph), /Touches|x-intercept/);
+  // An intercept the solver could not prove is named, without "touches".
+  const unproved = { points: [{ x: 0, y: 0 }], annotations: { extrema: [{ x: 0, y: 0, kind: 'min' }], intercepts: [{ x: 0, y: 0, unproved: true }] } };
+  assert.match(describeGraph(unproved), /x-intercept at x = 0\./);
+  assert.doesNotMatch(describeGraph(unproved), /Touches/);
 });
 
 test('sin(x^2): expressed in terms of Fresnel S, and the definite integral says why it is numeric', async () => {
