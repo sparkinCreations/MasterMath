@@ -1,7 +1,8 @@
 // The analysis written out: the steps, the domain in interval notation, the
 // summary answer and the graph's text description.
 
-import { beautify, formatNumber, formatRestriction, piForm, mark } from '../solverUtils.js';
+import { beautify, formatRestriction, piForm, mark } from '../solverUtils.js';
+import { formatNumber } from './numbers.js';
 import { WINDOW, exactNumber } from './features.js';
 import { fraction } from './guidance.js';
 

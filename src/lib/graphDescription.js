@@ -19,7 +19,10 @@ const fmt = (n) => {
   // Four significant figures is enough to identify a point; more just adds
   // noise a screen reader has to spell out.
   const rounded = Number(n.toPrecision(4));
-  return String(rounded);
+  // 1e-10 is how JavaScript prints it, not how it is read.
+  const text = String(rounded);
+  const sci = text.match(/^(-?[\d.]+)e([+-]\d+)$/);
+  return sci ? `${sci[1]} × 10^${Number(sci[2])}` : text;
 };
 
 const point = (x, y) => `(${fmt(x)}, ${fmt(y)})`;

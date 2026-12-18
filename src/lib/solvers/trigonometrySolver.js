@@ -18,6 +18,7 @@ import {
   gcd,
 } from './solverUtils.js';
 import { getSettings, COMMON_DEGREE_VALUES } from '../settings.js';
+import { scientific, unshowable } from './arithmetic/exactNumbers.js';
 import { valueGuidance, identityGuidance, equationGuidance } from './trigonometry/guidance.js';
 import { countWaveLineRoots, waveLineBound } from './trigonometry/rootCount.js';
 import { proveTrigIdentity, lostDomain, lostExcluded } from './trigonometry/circle.js';
@@ -677,14 +678,14 @@ function formatTrigResult(result, expression = '') {
       const n = ratio * d;
       if (Math.abs(n - Math.round(n)) < 1e-9) {
         const k = Math.round(n);
-        if (k === 0) return '0';
+        if (k === 0) return approx(result, dec, expression) === `≈ ${dec}` ? '0' : approx(result, dec, expression);
         const num = Math.abs(k) === 1 ? '' : String(Math.abs(k));
         const sign = k < 0 ? '-' : '';
         const exactAngle = d === 1 ? `${sign}${num}π` : `${sign}${num}π/${d}`;
         return `${exactAngle} (≈ ${dec})`;
       }
     }
-    return approx(result, dec);
+    return approx(result, dec, expression);
   }
 
   const exact = [
@@ -726,13 +727,39 @@ function formatTrigResult(result, expression = '') {
       return `${label} (≈ ${dec})`;
     }
   }
-  return approx(result, dec);
+  return approx(result, dec, expression);
 }
 
 // A value with no exact form found is shown with ≈ (sin(1) ≈ 0.8415), and
 // an integer only when it is one to double precision.
-function approx(result, dec) {
+function approx(result, dec, expression = '') {
+  if (genuinelySmall(result, expression)) return `≈ ${scientific(result)}`;
   return Math.abs(result - Math.round(result)) < 1e-12 ? formatNumber(Math.round(result)) : `≈ ${dec}`;
+}
+
+// A value too small for the decimal setting that is a real value, not the
+// rounding left where the function is 0. sin(π) computes to 1.2 × 10^-16,
+// the rounding of π itself, and is 0; sin(10^-20) is 10^-20, and was
+// answered 0 (sin(0.00001) "≈ 0"; 1.79.2). The test is the size of the
+// numbers the functions and the sums are given: rounding error is at most a
+// few units in their last place, and a result well above that is the value.
+// The scale is every function's argument and every term of a sum, as
+// computed (cos(acos(0)): π/2; sin(10^-20): 10^-20, not the 10 or the 20).
+function genuinelySmall(result, expression) {
+  if (!unshowable(result)) return false;
+  try {
+    let scale = 0;
+    math.parse(String(expression).replace(/\barc(sin|cos|tan)\b/gi, 'a$1').replace(/°/g, '')).traverse((n) => {
+      const given = n.type === 'FunctionNode' || (n.type === 'OperatorNode' && (n.fn === 'add' || n.fn === 'subtract')) ? n.args : [];
+      for (const arg of given) {
+        const v = arg.evaluate();
+        if (typeof v === 'number' && Number.isFinite(v)) scale = Math.max(scale, Math.abs(v));
+      }
+    });
+    return Math.abs(result) > 64 * 2 ** -52 * scale;
+  } catch {
+    return false;
+  }
 }
 
 function generateTrigGraph(expression) {

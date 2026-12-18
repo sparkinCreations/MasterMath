@@ -11,7 +11,8 @@
 //   P·e^(kx)           critical points of P′ + kP + the ends
 //   c·x^p·ln(x)        p > 0: one critical point, x = e^(−1/p)
 
-import { math, beautify, formatNumber, mark, exactForm } from '../solverUtils.js';
+import { math, beautify, mark, exactForm } from '../solverUtils.js';
+import { formatNumber, forEngine } from './numbers.js';
 import { readPolynomial, allRoots } from '../polynomialRoots.js';
 import { recognizeExact, toAlgebrite, tidyRoot, exactNumber } from './features.js';
 import { growthForm } from '../limits/growth.js';
@@ -104,8 +105,9 @@ function sqrtQuadratic(Algebrite, func, v) {
   const h = -b / (2 * a);
   const peak = c - (b * b) / (4 * a);
   const peakText = exactNumber(peak);
-  const root = (() => { try { return tidyRoot(exactForm(String(Algebrite.run(`simplify(sqrt(${peakText}))`)).trim())); } catch { return null; } })();
-  if (!root) return null;
+  const root = (() => { try { return tidyRoot(exactForm(String(Algebrite.run(`simplify(sqrt(${forEngine(peakText)}))`)).trim())); } catch { return null; } })();
+  // An engine message is not a value.
+  if (!root || /Stop|nil|simplify/.test(root)) return null;
   if (a < 0) {
     if (peak < 0) return null;
     return { text: `0 ≤ y ≤ ${root}`, why: `${mark(beautify(m[1]))} is largest at ${mark(`${v} = ${exactNumber(h)}`)}, where it is ${mark(peakText)}, and ${mark('0')} at the ends of the domain, so ${mark(`√(${beautify(m[1])})`)} runs from ${mark('0')} to ${mark(`√${peakText} = ${root}`)}.` };
@@ -163,7 +165,7 @@ function expProductRange(Algebrite, func, v) {
   if (!P || P.tooHigh || P.degree < 1) return null;
   const kText = exactNumber(k);
   let qText;
-  try { qText = String(Algebrite.run(`expand(d(${rest}, ${v}) + (${kText})*(${rest}))`)).trim(); } catch { return null; }
+  try { qText = String(Algebrite.run(`expand(d(${rest}, ${v}) + (${forEngine(kText)})*(${rest}))`)).trim(); } catch { return null; }
   const Qp = readPolynomial(qText, v);
   if (!Qp || Qp.tooHigh) return null;
   const crit = Qp.degree >= 1 ? criticalValues(Algebrite, func, v, Qp, qText) : [];
@@ -181,7 +183,7 @@ function logPowerRange(Algebrite, func, v) {
   const g = growthForm(String(func), v);
   if (!g || g.k !== 0 || g.m !== 1 || !(g.p > 0)) return null;
   const pText = exactNumber(g.p);
-  const raw = `exp(-1/(${pText}))`;
+  const raw = `exp(-1/(${forEngine(pText)}))`;
   const crit = valueAt(Algebrite, func, v, raw);
   if (!crit) return null;
   const xText = tidyRoot(exactForm(String(Algebrite.run(`simplify(${raw})`)).trim()));

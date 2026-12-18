@@ -7,6 +7,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.79.2] - 2026-12-18
+
+### Fixed
+- **A small value is shown by its size, down to 10^-12** — three results
+  an outside retest of 1.79.1 found still live, and the cases beside them.
+  Below 10^-12 a computed height is still taken for rounding and shown as
+  0 (`x^2 + 1e-13`): that floor is a known limit, listed in the roadmap.
+  - `sin(1e-20)` answered `0` (and `sin(0.00001)` "≈ 0"). A value too small
+    for the decimal setting is now `≈ 1 × 10^-20`. A zero of the function
+    is still 0: `sin(pi)` computes to 1.2 × 10^-16, the rounding of π
+    itself, and the two are told apart by the size of the numbers typed.
+  - `x^2 + 1e-10` was "vertex (0, 0), range y ≥ 0, y-intercept (0, 0)"
+    beside "no x-intercepts". It is now vertex (0, 1 × 10^-10) and
+    range y ≥ 1 × 10^-10, in the answer, the steps, the graph markers and
+    the graph's text description. `x^2 - 1e-10` gave its intercepts as
+    "x ≈ 0, 0"; they are ≈ ±1 × 10^-5.
+  - `abs(x) + 1e-10` and `sin(x)^2 + 1e-10` no longer get an x-intercept:
+    a candidate found at an exact x must vanish to the rounding of the
+    calculation, not to 10^-6.
+- **A turning point on the axis is an x-intercept** — `1 - cos(2x)` and
+  `sin(x)^2` listed "x-intercept at x = 0" beside minima at (±π, 0), and
+  `cos(x)^2` said "x-intercepts: none". The scan saw a touch only where a
+  sample landed on it. Each turning point whose height is 0 by exact
+  substitution is now an intercept, so these read "x-intercepts at
+  x = nπ" (`cos(x)^2`: x = π/2 + nπ).
+
 ## [1.79.1] - 2026-12-18
 
 ### Fixed
