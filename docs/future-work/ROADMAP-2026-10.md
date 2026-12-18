@@ -340,16 +340,18 @@ Wrong or incomplete answers reproduced while fixing 1.79.1 and 1.79.2
   "vertex (0, 0), range y ≥ 0". 1.79.2 shows small heights by their size
   down to 10^-12; below that a computed value is taken for rounding
   (`functions/numbers.js`). For a polynomial with typed rational
-  coefficients the exact value is available (`valueAtDecimal` in
-  `polynomialRoots.js`) and would remove the floor there.
+  coefficients, exact arithmetic would remove the floor: `valueAtDecimal`
+  in `polynomialRoots.js` gives the value at a decimal x, and a turning
+  point at another x (1/3, √2) needs its own exact evaluation, not the
+  value at a decimal near it.
 - **Functions: a flat turning point is missed.** `sin(x)^4` and
   `x^4 + 1e-10` report no minimum, so `sin(x)^4` lists only x = 0 as an
   x-intercept. `x^4` itself is found.
 - **Functions: `tan(x)^2` reports "local maxima" at its asymptotes**, with
   a height of 10^31 in the graph description.
-- **A small part absorbed before the solver sees it.** `cos(1e-20)` answers
-  exactly 1 and `ln(1 + 1e-20)` answers 0: the double nearest the argument
-  has already lost the small part. The same holds for a number typed to 17
+- **A small part lost to rounding.** `cos(1e-20)` answers exactly 1: the
+  argument is held, but the result, 1 − 5 × 10^-41, rounds to 1.
+  `ln(1 + 1e-20)` answers 0: the sum 1 + 10^-20 is already 1 as a double. The same holds for a number typed to 17
   or more significant digits (`cos(x) + 1.0000000000000001`).
 - **Integrals: the tip for an integral with no antiderivative found** (not
   one of the known non-elementary integrands) is a general statement; the

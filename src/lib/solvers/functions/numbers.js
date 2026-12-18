@@ -24,6 +24,14 @@ export function formatNumber(value, decimals) {
   return text;
 }
 
+// Display text is for reading. A number handed back to a calculation
+// (Algebrite, mathjs) is written for it: "1 × 10^-10" in a simplify() came
+// back as the engine's error text, inside the range (1.79.2).
+export function forEngine(text) {
+  const m = String(text).match(/^(-?[\d.]+) × 10\^(-?\d+)$/);
+  return m ? `(${m[1]}*10^(${m[2]}))` : String(text);
+}
+
 // A height computed at an exact x, as the quarter it is only when it is
 // that quarter to the precision of the calculation. The looser snap() is
 // for values located numerically; used on a height, it moved 10^-10 to 0.

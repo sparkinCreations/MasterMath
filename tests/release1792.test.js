@@ -76,6 +76,16 @@ test('a small height is shown by its size, never as 0', async () => {
   assert.match((await solvePlain('x^2', 'functions')).answer, /range: y ≥ 0; y-intercept \(0, 0\); x-intercept at x = 0; vertex \(0, 0\)/);
 });
 
+test('a number shown by its size is not handed to the engine in that form', async () => {
+  for (const p of ['sqrt(x^2+1e-10)', 'sqrt(1e-10-x^2)', 'sqrt(x^2+0.25)', 'e^x+1e-10', '1e-10*sin(x)', '1e-10*x*e^x', '1e-10*x*ln(x)', 'x*e^(1e-10*x)']) {
+    const r = await solvePlain(p, 'functions');
+    const text = [r.answer, ...r.steps, ...r.tips, ...r.common_mistakes].join(' ');
+    assert.doesNotMatch(text, /Stop|simplify\(|expected|nil|\?/, p);
+  }
+  assert.match((await solvePlain('sqrt(x^2+1e-10)', 'functions')).answer, /range: y ≥ 1\/100000;/);
+  assert.match((await solvePlain('sqrt(x^2+0.25)', 'functions')).answer, /range: y ≥ 1\/2;/);
+});
+
 test('an absolute value lifted off the axis has no x-intercept', async () => {
   for (const p of ['abs(x)+1e-10', 'abs(x^2-2)+1e-10']) {
     const r = await solvePlain(p, 'functions');
