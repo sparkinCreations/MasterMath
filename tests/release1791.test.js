@@ -25,9 +25,14 @@ test('the size beside a tiny exact fraction is the fraction\'s own', async () =>
 test('terms that cancel within the rounding error are said to, not given as a value', async () => {
   for (const p of ['sqrt(2)^2 - 2', '-(sqrt(3)^2 - 3)', 'sqrt(2)*sqrt(2) - 2']) {
     const r = await solvePlain(p, 'other');
-    assert.match(r.answer, /^≈ 0 \(the terms cancel to within rounding error/, p);
-    assert.match(r.steps.join(' '), /cannot be told from 0/, p);
+    assert.match(r.answer, /^≈ 0 \(the terms cancel to within the calculation's rounding error, so the difference may be 0 or a number about as small/, p);
+    assert.match(r.steps.join(' '), /The true difference is not known from this calculation/, p);
   }
+  // √2 − 1.414213562373095 is 4.88 × 10^-17, not 0: below what the
+  // calculation resolves, so neither 0 nor the leftover is claimed.
+  const below = await solvePlain('sqrt(2)-1.414213562373095', 'other');
+  assert.match(below.answer, /^≈ 0 \(.*may be 0 or a number about as small/);
+  assert.match(below.common_mistakes.join(' '), /exactly 0: the calculation cannot tell/);
   // A small value that is not a cancellation keeps its size.
   assert.equal((await solvePlain('e^-40', 'other')).answer, '≈ 4.2484 × 10^-18');
   assert.equal((await solvePlain('sqrt(2)^2 - 2 + 1', 'other')).answer, '1');

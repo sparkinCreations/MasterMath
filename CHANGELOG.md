@@ -21,7 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - a sum with a root or a function whose terms cancel is read against the
     rounding error of the calculation (about 2^-53 of the terms per
     operation). Within it (`sqrt(2)^2 - 2`, which was `≈ 4.4409 × 10^-16`)
-    the answer is `≈ 0`, said to be within rounding error; above it
+    the answer is `≈ 0`, said to be within rounding error (the
+    difference may be 0 or a number that small: no exact 0 is claimed); above it
     (`sqrt(2) - 1.414213562373`) the estimate stays, with only the digits
     the cancellation left: `≈ 9.5 × 10^-14`, "about 2 significant digits
     are reliable".

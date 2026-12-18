@@ -312,7 +312,7 @@ export function cancellationSolution(original, result, { scale, digits }) {
   const tips = [
     `When nearly equal numbers are subtracted, the leading digits cancel and only the last few are left, with the rounding error: ${mark('√2^2 − 2')} is exactly ${mark('0')}, yet a calculator shows ${mark('4.4409 × 10^-16')}.`,
     digits < 1
-      ? `Here: the terms are about ${mark(size)} and the calculation leaves ${mark(residue)}, no more than the rounding error of numbers that size, so it shows nothing about the true difference.`
+      ? `Here: the terms are about ${mark(size)} and the calculation leaves ${mark(residue)}, no more than the rounding error of numbers that size, so it shows only that the true difference is about that small or smaller.`
       : `Here: the terms are about ${mark(size)} and the calculation leaves ${mark(residue)}, a little above the rounding error of numbers that size, so its first ${digits === 1 ? 'digit' : `${digits} digits`} can be kept and the rest cannot.`,
     'To get the exact value, simplify by hand first: undo a root with its power, or write each decimal as a fraction.',
   ];
@@ -321,13 +321,14 @@ export function cancellationSolution(original, result, { scale, digits }) {
       steps: [
         `Evaluate: ${asMath(original)}`,
         `The terms cancel: each is about ${mark(size)} in size, and the decimal calculation leaves ${mark(residue)}.`,
-        `A decimal calculation keeps about 16 significant digits, so a leftover this small beside terms this size is no larger than its own rounding error: it cannot be told from ${mark('0')}.`,
+        `A decimal calculation keeps about 16 significant digits, and a leftover this small beside terms this size is no larger than the rounding error it may carry. The true difference is not known from this calculation: it may be ${mark('0')}, or a number about this small.`,
         `Final answer: ${mark('≈ 0')}`,
       ],
-      answer: `≈ 0 (the terms cancel to within rounding error; the decimal calculation leaves ${residue})`,
+      answer: `≈ 0 (the terms cancel to within the calculation's rounding error, so the difference may be 0 or a number about as small as the ${residue} it leaves)`,
       tips,
       common_mistakes: [
-        `Reporting the leftover ${mark(residue)} as the value: it is the size of the rounding error, not a digit of the answer.`,
+        `Reporting the leftover ${mark(residue)} as the value: it is no larger than the rounding error, so none of its digits is known to be right.`,
+        `Concluding that the difference is exactly ${mark('0')}: the calculation cannot tell.`,
       ],
       graph: null,
     };
