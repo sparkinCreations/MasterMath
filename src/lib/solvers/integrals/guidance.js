@@ -8,8 +8,8 @@ import { mark } from '../solverUtils.js';
 // patterns are anchored to the WHOLE integrand — a substring match would
 // wrongly flag elementary neighbors like x*sin(x^2) (plain u-substitution).
 const NON_ELEMENTARY_NOTES = [
-  [/^sin\([a-z]\^2\)$/i, 'its antiderivative is the Fresnel S function, which is not expressible in elementary functions'],
-  [/^cos\([a-z]\^2\)$/i, 'its antiderivative is the Fresnel C function, which is not expressible in elementary functions'],
+  [/^sin\([a-z]\^2\)$/i, 'its antiderivative can be expressed in terms of the Fresnel S function (with the variable rescaled), which is not an elementary function'],
+  [/^cos\([a-z]\^2\)$/i, 'its antiderivative can be expressed in terms of the Fresnel C function (with the variable rescaled), which is not an elementary function'],
   [/^(?:e\^\(?-[a-z]\^2\)?|exp\(-[a-z]\^2\))$/i, 'its antiderivative is related to the error function erf(x), which is not elementary'],
   [/^(?:e\^\(?[a-z]\^2\)?|exp\([a-z]\^2\))$/i, 'its antiderivative is related to the imaginary error function erfi(x), which is not elementary'],
   [/^sin\([a-z]\)\/[a-z]$/i, 'its antiderivative is the sine integral Si(x), which is not elementary'],

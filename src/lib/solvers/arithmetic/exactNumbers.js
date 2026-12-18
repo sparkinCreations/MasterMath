@@ -218,8 +218,94 @@ export function exactRational(expr) {
   }
 }
 
-export function exactRationalSolution(original, exactResult, result) {
+// The double nearest an exact fraction: the size shown beside it is the
+// fraction's own, never the float calculation's (0.1 + 0.2 − 0.3 + 2^-60
+// showed the float's 5.6379 × 10^-17 beside 1/2^60; 1.79.1).
+function fracNumber({ n, d }) {
+  const digits = (v) => String(v).replace('-', '').length;
+  const k = 20 - (digits(n) - digits(d));
+  const q = k >= 0 ? (n * 10n ** BigInt(k)) / d : n / (d * 10n ** BigInt(-k));
+  return Number(`${q}e${-k}`);
+}
+
+// An exact 0. The float calculation leaves a residue (0.1 + 0.2 − 0.3 is
+// 5.5511 × 10^-17 in binary), and that residue was shown beside the 0 as
+// its size, with a tip about very small numbers (1.79.1).
+function exactZeroSolution(original, exactResult, result) {
+  const residue = result !== 0 ? scientific(result) : '5.5511 × 10^-17';
+  return {
+    steps: [
+      `Evaluate: ${asMath(original)}`,
+      'Each number is worked as an exact fraction, so no rounding enters.',
+      ...exactResult.lines,
+      `Final answer: ${mark('0')}`,
+    ],
+    answer: '0',
+    tips: [
+      `A decimal is a fraction over a power of ten: ${mark('0.1 = 1/10')}, ${mark('0.25 = 1/4')}. Worked as fractions, the terms cancel exactly and the answer is ${mark('0')}.`,
+      `A calculator may show a tiny number such as ${mark(residue)} here: it stores most decimals and fractions in binary, rounded to about 16 digits, and what is left over is rounding error, not part of the answer.`,
+    ],
+    common_mistakes: [
+      `Reading a calculator's leftover such as ${mark(residue)} as the answer: the exact value is ${mark('0')}.`,
+    ],
+    graph: null,
+  };
+}
+
+// A sum or difference whose float result is lost in its own rounding error:
+// the terms are at least 10^13 times the result, and a double keeps about 16
+// digits. Read off the top of the tree (through brackets and a sign) only.
+// Returns the size of the terms, or null. √2² − 2 was answered
+// ≈ 4.4409 × 10^-16, the rounding error of √2² itself (1.79.1).
+export function cancellationScale(expr, result) {
+  if (typeof result !== 'number' || !Number.isFinite(result) || result === 0) return null;
+  let node;
+  try {
+    node = math.parse(expr);
+  } catch {
+    return null;
+  }
+  while (node.type === 'ParenthesisNode' || (node.type === 'OperatorNode' && (node.fn === 'unaryMinus' || node.fn === 'unaryPlus'))) {
+    node = node.type === 'ParenthesisNode' ? node.content : node.args[0];
+  }
+  if (node.type !== 'OperatorNode' || (node.fn !== 'add' && node.fn !== 'subtract')) return null;
+  try {
+    const sizes = node.args.map((a) => a.evaluate()).map((v) => (typeof v === 'number' ? Math.abs(v) : NaN));
+    const scale = Math.max(...sizes);
+    return Number.isFinite(scale) && Math.abs(result) < 1e-13 * scale ? scale : null;
+  } catch {
+    return null;
+  }
+}
+
+export function roundingNoiseSolution(original, result, scale) {
+  const residue = scientific(result);
+  return {
+    steps: [
+      `Evaluate: ${asMath(original)}`,
+      `The terms cancel: each is about ${mark(numText(scale).replace(/^≈ /, ''))} in size, and the decimal calculation leaves ${mark(residue)}.`,
+      `A decimal calculation keeps about 16 significant digits, so a leftover this small beside terms this size is its own rounding error: it cannot be told from ${mark('0')}.`,
+      `Final answer: ${mark('≈ 0')}`,
+    ],
+    answer: `≈ 0 (the terms cancel to within rounding error; the decimal calculation leaves ${residue})`,
+    tips: [
+      `When nearly equal numbers are subtracted, the leading digits cancel and only rounding error may be left: ${mark('√2^2 − 2')} is exactly ${mark('0')}, yet a calculator shows ${mark('4.4409 × 10^-16')}.`,
+      'To decide whether such a result is exactly 0, simplify by hand first: undo a root with its power, or write each decimal as a fraction.',
+    ],
+    common_mistakes: [
+      `Reporting the leftover ${mark(residue)} as the value: it is the size of the rounding error, not a digit of the answer.`,
+    ],
+    graph: null,
+  };
+}
+
+export function exactRationalSolution(original, exactResult, floatResult) {
   const { value } = exactResult;
+  if (value.n === 0n) return exactZeroSolution(original, exactResult, floatResult);
+  // The size comes from the exact value; the float's only when the exact
+  // one is out of a double's range.
+  const exactNumber = fracNumber(value);
+  const result = Number.isFinite(exactNumber) && exactNumber !== 0 ? exactNumber : floatResult;
   const digits = String(value.n).replace('-', '').length + (value.d === 1n ? 0 : String(value.d).length);
   const approx = scientific(result);
   const tiny = Math.abs(result) < 1;

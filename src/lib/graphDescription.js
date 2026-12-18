@@ -71,8 +71,26 @@ export function describeGraphFeatures(functionData) {
 
   // Intercepts
   const xInts = Array.isArray(ann.intercepts) ? ann.intercepts.filter((p) => Number.isFinite(p?.x)) : [];
-  if (xInts.length) {
-    features.push(`Crosses the x-axis at ${list(xInts.map((p) => `x = ${fmt(p.x)}`))}.`);
+  // A local extremum of height 0 touches the axis and turns back: the curve
+  // does not change sign there, so it is never said to cross (x^2, |x| and
+  // x^(2/3) "crossed" at 0; 1.79.1). Such a point counts whether or not the
+  // solver also listed it as an intercept (cos(x) + 1 lists none in the
+  // window). An endpoint of the domain is where the curve starts. Any other
+  // intercept is named without a claim about the sign on either side.
+  const near = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+  const onAxis = (e) => Math.abs(e.y) <= 1e-9;
+  const touchXs = extrema.filter(onAxis).map((e) => e.x).sort((a, b) => a - b);
+  const startXs = endpoints.filter(onAxis).map((e) => e.x);
+  const plainXs = xInts.map((p) => p.x).filter((x) => ![...touchXs, ...startXs].some((t) => near(t, x)));
+  const xs = (values) => list(values.map((x) => `x = ${fmt(x)}`));
+  if (plainXs.length) {
+    features.push(`${plural(plainXs.length, "x-intercept", "x-intercepts")} at ${xs(plainXs)}.`);
+  }
+  if (touchXs.length) {
+    features.push(`Touches the x-axis at ${xs(touchXs)} without crossing it.`);
+  }
+  if (startXs.length) {
+    features.push(`Meets the x-axis at the domain endpoint ${xs(startXs)}.`);
   }
   if (ann.yIntercept && Number.isFinite(ann.yIntercept.y)) {
     features.push(`Crosses the y-axis at y = ${fmt(ann.yIntercept.y)}.`);

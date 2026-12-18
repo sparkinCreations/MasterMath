@@ -37,6 +37,8 @@ import {
   unshowable,
   exactRational,
   exactRationalSolution,
+  cancellationScale,
+  roundingNoiseSolution,
   formatArithmeticResult,
 } from './arithmetic/exactNumbers.js';
 import { showWorking, describeOrder } from './arithmetic/working.js';
@@ -165,6 +167,10 @@ export function solveArithmetic(expression) {
     if (unshowable(result)) {
       const exactResult = exactRational(cleaned);
       if (exactResult) return exactRationalSolution(original, exactResult, result);
+      // No exact value to read, and the result is the rounding error of its
+      // own terms: said to be, never shown as the value.
+      const scale = cancellationScale(cleaned, result);
+      if (scale !== null) return roundingNoiseSolution(original, result, scale);
     }
     const complexInput = /(?<![a-z])i(?![a-z])/.test(cleaned);
     const steps = [`Evaluate: ${asMath(original)}`, ...rootNotes];

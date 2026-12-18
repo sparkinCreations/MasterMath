@@ -31,7 +31,7 @@ test('functions: extrema, intercepts, y-intercept and asymptotes read in order',
   const f = describeGraphFeatures(data);
   assert.equal(f.length, 4);
   assert.equal(f[0], 'Local minimum at (0, -4).');
-  assert.equal(f[1], 'Crosses the x-axis at x = -2 and x = 2.');
+  assert.equal(f[1], 'x-intercepts at x = -2 and x = 2.');
   assert.equal(f[2], 'Crosses the y-axis at y = -4.');
   assert.equal(f[3], 'Vertical asymptote at x = 1.5.');
   assert.match(describeGraph(data), /Line chart with 4 key features marked:/);
@@ -49,7 +49,7 @@ test('plurals and three-item lists use an Oxford comma', () => {
     },
   });
   assert.equal(f[0], 'Local maxima at (-1, 2) and (3, 5).');
-  assert.equal(f[1], 'Crosses the x-axis at x = 1, x = 2, and x = 3.');
+  assert.equal(f[1], 'x-intercepts at x = 1, x = 2, and x = 3.');
 });
 
 test('numbers are rounded to four significant figures, integers left alone', () => {
@@ -121,6 +121,6 @@ test('malformed annotation entries are skipped, not described', () => {
     },
   });
   assert.equal(f[0], 'Local maximum at (1, 1).');
-  assert.equal(f[1], 'Crosses the x-axis at x = 5.');
+  assert.equal(f[1], 'x-intercept at x = 5.');
   assert.equal(f[2], 'Vertical asymptote at x = 2.');
 });

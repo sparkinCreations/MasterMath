@@ -15,6 +15,7 @@ import {
 } from '../solverUtils.js';
 import { parseMathExpression } from '../../mathParser.js';
 import { workedAntiderivative } from './terms.js';
+import { nonElementaryNote } from './guidance.js';
 import { definiteWithConstants } from './definiteConstants.js';
 import {
   refuseDefinite,
@@ -398,9 +399,14 @@ function numericEstimate(integrand, v, a, b) {
 function numericOnlyDefinite({ notation, integrand, v, a, b, lowerLabel, upperLabel, estimate }) {
   const approx = formatNumber(estimate.value);
   const named = nameConstant(estimate.value);
+  // A known non-elementary integrand is said to be one: no hand method
+  // gives an exact form, so none is suggested (1.79.1).
+  const note = nonElementaryNote(integrand);
   const steps = [
     `Evaluate the definite integral ${mark(notation)}.`,
-    `No antiderivative of ${mark(beautify(integrand))} was found by this solver's methods (direct rules, u-substitution, integration by parts, partial fractions, trigonometric substitution), so the Fundamental Theorem of Calculus cannot be applied here.`,
+    note
+      ? `${mark(beautify(integrand))} has no elementary antiderivative — ${note} — so the Fundamental Theorem of Calculus gives no formula to evaluate at the bounds.`
+      : `No antiderivative of ${mark(beautify(integrand))} was found by this solver's methods (direct rules, u-substitution, integration by parts, partial fractions, trigonometric substitution), so the Fundamental Theorem of Calculus cannot be applied here.`,
     `The integral is still a definite number — the signed area under the curve from ${mark(`${v} = ${lowerLabel}`)} to ${mark(`${v} = ${upperLabel}`)} — so it is estimated numerically with Simpson's rule: with 2000 subintervals ${mark(`≈ ${formatNumber(estimate.coarse, 8)}`)}, with 4000 ${mark(`≈ ${formatNumber(estimate.fine, 8)}`)}. The two agree, so the digits shown are reliable.`,
     `Numerical value: ${mark(`≈ ${approx}`)}${named && named !== approx ? ` (this agrees with ${mark(named)} to the digits shown; a numerical estimate cannot prove the exact form)` : ''}.`,
   ];
@@ -409,14 +415,20 @@ function numericOnlyDefinite({ notation, integrand, v, a, b, lowerLabel, upperLa
     answer: `${notation} ≈ ${approx} (numerical)`,
     tips: [
       `A numerical integral gives the value, not a formula: it samples the curve and adds up slices (Simpson's rule fits parabolas through triples of points), and the digits shown are those two step sizes agree on, a check on the accuracy rather than a proof of it.`,
-      `A function continuous on an interval has an antiderivative there, but it may have no formula in elementary functions (${mark('√(1 + x⁴)')} is one such); this solver found none here, and a numerical value is the practical answer.`,
-      `Try a method by hand: the solver's list stops at the techniques named in the steps; a trigonometric identity, a different substitution or a reduction formula may give the exact form.`,
+      ...(note
+        ? ['A function continuous on an interval has an antiderivative there, but it may have no formula in elementary functions. This integrand is a known case: no substitution or integration by parts gives an exact form, and a numerical value is the answer.']
+        : [
+          `A function continuous on an interval has an antiderivative there, but it may have no formula in elementary functions (${mark('√(1 + x⁴)')} is one such); this solver found none here, and a numerical value is the practical answer.`,
+          `Try a method by hand: the solver's list stops at the techniques named in the steps; a trigonometric identity, a different substitution or a reduction formula may give the exact form.`,
+        ]),
       `A definite integral is the signed area between the curve and the ${mark(v)}-axis over ${mark(`[${lowerLabel}, ${upperLabel}]`)}; a numerical estimate is a fine way to check an exact answer found by hand.`,
     ],
     common_mistakes: [
       `Writing the estimate as an exact value: ${mark(`≈ ${approx}`)} is correct to the digits shown, ${mark(`= ${approx}`)} is a different claim.`,
       `Trusting a numerical value across a vertical asymptote — the slices there are meaningless (this solver checks for one first).`,
-      `Assuming no antiderivative exists because a solver did not find one: the methods tried are listed in the steps.`,
+      note
+        ? 'Looking for a substitution that gives an exact formula: there is none in elementary functions for this integrand.'
+        : `Assuming no antiderivative exists because a solver did not find one: the methods tried are listed in the steps.`,
     ],
     graph: generateDefiniteGraph(integrand, v, a, b, lowerLabel, upperLabel, estimate.value),
   };
