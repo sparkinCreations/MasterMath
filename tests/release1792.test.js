@@ -55,6 +55,9 @@ test('a small height is shown by its size, never as 0', async () => {
   assert.match((await solvePlain('x^2+1e-10', 'functions')).answer, /y-intercept \(0, 1 × 10\^-10\)/);
   assert.match((await solvePlain('(x-1)^2+1e-10', 'functions')).answer, /vertex \(1, 1 × 10\^-10\)/);
   assert.match((await solvePlain('x^2+0.00001', 'functions')).answer, /range: y ≥ 1 × 10\^-5; y-intercept \(0, 1 × 10\^-5\)/);
+  // At the floor the parts of the answer agree with each other.
+  const floor = (await solvePlain('x^2+1e-12', 'functions')).answer;
+  assert.match(floor, /range: y ≥ 1 × 10\^-12; y-intercept \(0, 1 × 10\^-12\); no x-intercepts; vertex \(0, 1 × 10\^-12\)/);
   // Below the axis by as little: two intercepts, not "0, 0".
   const below = await solvePlain('x^2-1e-10', 'functions');
   assert.match(below.answer, /range: y ≥ -1 × 10\^-10/);

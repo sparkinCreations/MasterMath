@@ -11,7 +11,10 @@ import { formatNumber as rounded } from '../solverUtils.js';
 import { scientific } from '../arithmetic/exactNumbers.js';
 
 // Below this a computed value is taken for the rounding of the calculation
-// that produced it (sin(π) is 1.2 × 10^-16).
+// that produced it (sin(π) is 1.2 × 10^-16). It is a floor, not a proof: a
+// typed constant below it (x² + 10^-13) is still shown as 0. Listed in
+// docs/future-work/ROADMAP-2026-10.md; exact arithmetic on the typed
+// polynomial would remove it there.
 const ROUNDING = 1e-12;
 
 export function formatNumber(value, decimals) {

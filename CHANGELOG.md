@@ -10,8 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.79.2] - 2026-12-18
 
 ### Fixed
-- **A small value is shown by its size, never as 0** — three results an
-  outside retest of 1.79.1 found still live, and the cases beside them:
+- **A small value is shown by its size, down to 10^-12** — three results
+  an outside retest of 1.79.1 found still live, and the cases beside them.
+  Below 10^-12 a computed height is still taken for rounding and shown as
+  0 (`x^2 + 1e-13`): that floor is a known limit, listed in the roadmap.
   - `sin(1e-20)` answered `0` (and `sin(0.00001)` "≈ 0"). A value too small
     for the decimal setting is now `≈ 1 × 10^-20`. A zero of the function
     is still 0: `sin(pi)` computes to 1.2 × 10^-16, the rounding of π

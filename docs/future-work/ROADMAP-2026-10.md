@@ -331,6 +331,32 @@ Recorded so they are not re-opened without a new argument.
 
 ---
 
+## Found in the December 2026 Reviews, Not Yet Done
+
+Wrong or incomplete answers reproduced while fixing 1.79.1 and 1.79.2
+(outside reviews of the live app), each left for its own change:
+
+- **Functions: a height below 10^-12 is shown as 0.** `x^2 + 1e-13` reads
+  "vertex (0, 0), range y ≥ 0". 1.79.2 shows small heights by their size
+  down to 10^-12; below that a computed value is taken for rounding
+  (`functions/numbers.js`). For a polynomial with typed rational
+  coefficients the exact value is available (`valueAtDecimal` in
+  `polynomialRoots.js`) and would remove the floor there.
+- **Functions: a flat turning point is missed.** `sin(x)^4` and
+  `x^4 + 1e-10` report no minimum, so `sin(x)^4` lists only x = 0 as an
+  x-intercept. `x^4` itself is found.
+- **Functions: `tan(x)^2` reports "local maxima" at its asymptotes**, with
+  a height of 10^31 in the graph description.
+- **A small part absorbed before the solver sees it.** `cos(1e-20)` answers
+  exactly 1 and `ln(1 + 1e-20)` answers 0: the double nearest the argument
+  has already lost the small part. The same holds for a number typed to 17
+  or more significant digits (`cos(x) + 1.0000000000000001`).
+- **Integrals: the tip for an integral with no antiderivative found** (not
+  one of the known non-elementary integrands) is a general statement; the
+  convention is that the second insight works the student's own problem.
+
+---
+
 ## Known Engine Limitations
 
 Honest refusals, each with a message that says so:
