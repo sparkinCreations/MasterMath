@@ -741,16 +741,20 @@ function approx(result, dec, expression = '') {
 // rounding left where the function is 0. sin(π) computes to 1.2 × 10^-16,
 // the rounding of π itself, and is 0; sin(10^-20) is 10^-20, and was
 // answered 0 (sin(0.00001) "≈ 0"; 1.79.2). The test is the size of the
-// numbers in the expression: rounding error is at most a few units in their
-// last place, and a result well above that is the value.
+// numbers the functions and the sums are given: rounding error is at most a
+// few units in their last place, and a result well above that is the value.
+// The scale is every function's argument and every term of a sum, as
+// computed (cos(acos(0)): π/2; sin(10^-20): 10^-20, not the 10 or the 20).
 function genuinelySmall(result, expression) {
   if (!unshowable(result)) return false;
   try {
     let scale = 0;
     math.parse(String(expression).replace(/\barc(sin|cos|tan)\b/gi, 'a$1').replace(/°/g, '')).traverse((n) => {
-      if (n.type === 'ParenthesisNode' || n.type === 'FunctionNode') return;
-      const v = n.evaluate();
-      if (typeof v === 'number' && Number.isFinite(v)) scale = Math.max(scale, Math.abs(v));
+      const given = n.type === 'FunctionNode' || (n.type === 'OperatorNode' && (n.fn === 'add' || n.fn === 'subtract')) ? n.args : [];
+      for (const arg of given) {
+        const v = arg.evaluate();
+        if (typeof v === 'number' && Number.isFinite(v)) scale = Math.max(scale, Math.abs(v));
+      }
     });
     return Math.abs(result) > 64 * 2 ** -52 * scale;
   } catch {

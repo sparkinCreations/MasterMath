@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { solvePlain } from './helpers/solvePlain.js';
 import { describeGraph } from '../src/lib/graphDescription.js';
+import { snapHeight } from '../src/lib/solvers/functions/numbers.js';
 
 test('a small trig value keeps its size; a zero of the function is still 0', async () => {
   for (const [p, answer] of [
@@ -13,10 +14,13 @@ test('a small trig value keeps its size; a zero of the function is still 0', asy
   ]) {
     assert.equal((await solvePlain(p, 'trigonometry')).answer, answer, p);
   }
+  // Written as a power or a quotient, the same.
+  assert.equal((await solvePlain('sin(10^-20)', 'trigonometry')).answer, '≈ 1 × 10^-20');
+  assert.equal((await solvePlain('sin(1/10^20)', 'trigonometry')).answer, '≈ 1 × 10^-20');
   // Under Arithmetic it is routed to Trigonometry and answers the same.
   assert.equal((await solvePlain('sin(1e-20)', 'other')).answer, '≈ 1 × 10^-20');
   // sin(π) computes to 1.2 × 10^-16, the rounding of π: 0.
-  for (const p of ['sin(pi)', 'sin(2*pi)', 'sin(100*pi)', 'cos(pi/2)', 'tan(pi)', 'cos(3*pi/2)', 'sin(0)', 'asin(0)']) {
+  for (const p of ['sin(pi)', 'sin(2*pi)', 'sin(100*pi)', 'cos(pi/2)', 'tan(pi)', 'cos(3*pi/2)', 'sin(0)', 'asin(0)', 'cos(acos(0))', 'sin(pi/6)-0.5']) {
     assert.equal((await solvePlain(p, 'trigonometry')).answer, '0', p);
   }
   assert.equal((await solvePlain('sin(0.001)', 'trigonometry')).answer, '≈ 0.001');
@@ -62,6 +66,12 @@ test('a small height is shown by its size, never as 0', async () => {
   const below = await solvePlain('x^2-1e-10', 'functions');
   assert.match(below.answer, /range: y ≥ -1 × 10\^-10/);
   assert.match(below.answer, /x-intercepts at x ≈ -1 × 10\^-5, 1 × 10\^-5/);
+  // A fraction is still a fraction, and a large height keeps its quarter.
+  assert.match((await solvePlain('x^2+1/3', 'functions')).answer, /vertex \(0, 1\/3\)/);
+  assert.match((await solvePlain('x^2+x+1', 'functions')).answer, /vertex \(-1\/2, 3\/4\)/);
+  assert.equal(snapHeight(1000000000000.25), 1000000000000.25);
+  assert.equal(snapHeight(0.25 + 1e-15), 0.25);
+  assert.equal(snapHeight(1e-10), 1e-10);
   // On the axis exactly: unchanged.
   assert.match((await solvePlain('x^2', 'functions')).answer, /range: y ≥ 0; y-intercept \(0, 0\); x-intercept at x = 0; vertex \(0, 0\)/);
 });

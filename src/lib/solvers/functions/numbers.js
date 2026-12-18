@@ -30,7 +30,9 @@ export function formatNumber(value, decimals) {
 export function snapHeight(y) {
   for (const q of [1, 2, 4]) {
     const r = Math.round(y * q) / q;
-    if (Math.abs(y - r) < ROUNDING * Math.max(1, Math.abs(y))) return r;
+    // Rounding at most: 10^-12, or a few units in the last place of a
+    // large value (never a quarter of it: 10^12 + 1/4 stays).
+    if (Math.abs(y - r) < Math.max(ROUNDING, 8 * Number.EPSILON * Math.abs(y))) return r;
   }
   return y;
 }

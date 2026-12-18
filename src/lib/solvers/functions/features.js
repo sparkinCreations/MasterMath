@@ -33,7 +33,7 @@ export function exactNumber(x) {
     const p = Math.round(x * q);
     // A small value is not the fraction 0/q: it goes to formatNumber, which
     // shows it by its size (x² + 10^-12 had its vertex at (0, 0); 1.79.2).
-    if (p === 0 && x !== 0) break;
+    if (p === 0 && x !== 0) continue;
     if (Math.abs(x - p / q) < 1e-12 * (1 + Math.abs(x))) return q === 1 ? String(p) : `${p}/${q}`;
   }
   return formatNumber(x);
