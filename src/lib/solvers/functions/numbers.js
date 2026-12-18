@@ -1,0 +1,33 @@
+// Numbers as the function analysis shows them.
+//
+// formatNumber rounds to the decimal setting, so a small value that is not 0
+// was shown as "0": x² + 10^-10 had its vertex at (0, 0) and the range
+// y ≥ 0, beside "no x-intercepts" (1.79.2). A value that is really there —
+// above the rounding of a double — is shown by its size instead,
+// 1 × 10^-10. Whether a point is on the axis is a claim; it is not made by
+// rounding.
+
+import { formatNumber as rounded } from '../solverUtils.js';
+import { scientific } from '../arithmetic/exactNumbers.js';
+
+// Below this a computed value is taken for the rounding of the calculation
+// that produced it (sin(π) is 1.2 × 10^-16).
+const ROUNDING = 1e-12;
+
+export function formatNumber(value, decimals) {
+  const text = rounded(value, decimals);
+  const n = typeof value === 'number' ? value : Number(value);
+  if (Number.isFinite(n) && n !== 0 && Number(text) === 0 && Math.abs(n) >= ROUNDING) return scientific(n);
+  return text;
+}
+
+// A height computed at an exact x, as the quarter it is only when it is
+// that quarter to the precision of the calculation. The looser snap() is
+// for values located numerically; used on a height, it moved 10^-10 to 0.
+export function snapHeight(y) {
+  for (const q of [1, 2, 4]) {
+    const r = Math.round(y * q) / q;
+    if (Math.abs(y - r) < ROUNDING * Math.max(1, Math.abs(y))) return r;
+  }
+  return y;
+}

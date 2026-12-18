@@ -2,6 +2,8 @@
 // every step template (tests/typesetting.test.js) and every tip and mistake
 // (tests/typesettingTips.test.js) is rendered at least once.
 export const CONVERTED = [
+  // 1.79.2: a small value shown by its size, in a point and in a trig value.
+  ['functions', 'x^2+1e-10'], ['functions', 'sin(x)^2+1e-10'], ['trigonometry', 'sin(1e-20)'],
   // 1.79.1: an exact 0, terms that cancel to rounding error, a known
   // non-elementary integrand between bounds.
   ['other', '0.1 + 0.2 - 0.3'], ['other', 'sqrt(2)^2 - 2'], ['other', 'sqrt(2) - 1.414213562373'], ['integrals', 'integrate sin(x^2) from 0 to 1'],

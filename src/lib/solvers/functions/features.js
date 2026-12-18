@@ -6,7 +6,6 @@
 import {
   math,
   beautify,
-  formatNumber,
   rewriteReciprocalTrig,
   findUndefinedRegions,
   STRICT_LOGS,
@@ -17,6 +16,7 @@ import {
   mark,
 } from '../solverUtils.js';
 import { readPolynomial, allRoots } from '../polynomialRoots.js';
+import { formatNumber, snapHeight } from './numbers.js';
 import { provedLimitAtInfinity } from '../limits/infinity.js';
 
 export const WINDOW = { min: -10, max: 10 };
@@ -377,6 +377,15 @@ export function findXIntercepts(func, variable, grid, Algebrite, isPeriodic) {
     const l = evalAt(func, variable, numeric - 1e-3);
     const r = evalAt(func, variable, numeric + 1e-3);
     if (!(Number.isFinite(l) && Math.abs(l) > Math.abs(y)) && !(Number.isFinite(r) && Math.abs(r) > Math.abs(y))) return;
+    // A candidate given at an exact x (a symbolic root of a part of the
+    // function, or a sample on the grid) with no sign change to prove it: at
+    // a root, the computed value is the rounding of x times the slope, and
+    // no more. |x| + 10^-10 is 10^-10 at the root of its inside, and was
+    // given "x-intercept at x = 0" (1.79.2).
+    if ((display || touch) && !proven) {
+      const slope = Math.max(...[l, r].filter(Number.isFinite).map(Math.abs), 0) / 1e-3;
+      if (Math.abs(y) > 1e-12 * slope * (1 + Math.abs(numeric)) + 1e-13) return;
+    }
     if (found.some((r2) => Math.abs(r2.numeric - numeric) < 1e-6)) return;
     if (display) { found.push({ numeric: snap(numeric), display }); return; }
     // A root located numerically is exact only when proved so; else ≈.
@@ -419,7 +428,9 @@ export function findXIntercepts(func, variable, grid, Algebrite, isPeriodic) {
     const a = grid[i - 1];
     const b = grid[i];
     if (!Number.isFinite(a.y) || !Number.isFinite(b.y)) continue;
-    if (Math.abs(a.y) < 1e-9 && i >= 2) {
+    // 10^-12: a sample on the axis to the precision of the calculation. At
+    // 10^-9, |x| + 10^-10 was given an x-intercept at 0 (1.79.2).
+    if (Math.abs(a.y) < 1e-12 && i >= 2) {
       const before = grid[i - 2];
       // Strictly below both neighbours: an underflowed-to-zero tail is 0 on
       // every side and must not count.
@@ -557,14 +568,32 @@ export function findExtrema(func, variable, grid, Algebrite, isPeriodic) {
       : recognizeExact(Algebrite, derivativeStr, variable, x);
     const raw = root?.raw ?? piRaw ?? recognised?.raw ?? null;
     const exact = raw ? exactValueAt(Algebrite, func, variable, raw, y) : null;
-    const exactY = exact ?? (raw && Number.isInteger(snap(y) * 4) && Math.abs(snap(y) - y) < 1e-12 ? formatNumber(snap(y)) : null);
+    // The height. At an exact x (Algebrite's root, a multiple of π, a
+    // quarter) it is computed there and kept as it is: x² + 10^-10 has its
+    // minimum at 10^-10, not 0. At an x located numerically the looser snap
+    // still applies.
+    let exactX = Number.isInteger(sx * 4) ? sx : NaN;
+    if (raw) {
+      try {
+        const v = Number(math.evaluate(String(raw).replace(/(?<![a-z])log\(/g, 'log(')));
+        if (Number.isFinite(v) && Math.abs(v - x) < 1e-5 * (1 + Math.abs(x))) exactX = v;
+      } catch { /* keep the quarter, if any */ }
+    }
+    const atExact = Number.isFinite(exactX) ? evalAt(func, variable, exactX) : NaN;
+    // sin(π) computes to 1.2 × 10^-16: at that size the height is rounding.
+    const height = Number.isFinite(atExact) ? (Math.abs(atExact) < 1e-12 ? 0 : snapHeight(atExact)) : snap(y);
+    const exactY = exact ?? (raw && Number.isInteger(height * 4) ? formatNumber(height) : null);
     extrema.push({
       x: sx,
-      y: snap(y),
+      exactX: Number.isFinite(exactX) ? exactX : null,
+      y: height,
+      // The height is exactly 0, by exact substitution at the exact x: the
+      // curve touches the axis there. Never read off a decimal.
+      onAxis: Boolean(raw) && Math.abs(height) < 1e-9 && provedZeroAt(Algebrite, func, variable, raw),
       kind,
       origin,
       xText: root?.display ?? (piRaw ? inPi : recognised?.display ?? formatNumber(sx)),
-      yText: exactY ?? formatNumber(snap(y)),
+      yText: exactY ?? formatNumber(height),
       approx: !raw,
     });
   };
@@ -686,6 +715,16 @@ export function exactValueAt(Algebrite, func, variable, raw, numericY) {
     return /^-?\d+(?:\.\d+)?$/.test(shown) ? null : shown;
   } catch {
     return null;
+  }
+}
+
+// f(raw) = 0, by exact substitution.
+export function provedZeroAt(Algebrite, func, variable, raw) {
+  if (!Algebrite) return false;
+  try {
+    return Algebrite.run(`simplify(subst(${raw}, ${variable}, ${rewriteReciprocalTrig(func)}))`).toString().trim() === '0';
+  } catch {
+    return false;
   }
 }
 

@@ -16,7 +16,8 @@
 // zeros of a polynomial denominator (the exact root finder), and the
 // intervals the domain finder measures (a logarithm, a square root).
 
-import { math, beautify, formatNumber, exactForm, piForm, mark, rewriteReciprocalTrig, trigUndefinedPoints } from '../solverUtils.js';
+import { math, beautify, exactForm, piForm, mark, rewriteReciprocalTrig, trigUndefinedPoints } from '../solverUtils.js';
+import { formatNumber } from './numbers.js';
 import { domainConditions } from '../algebra/restrictions.js';
 import { proveTrigIdentity } from '../trigonometry/circle.js';
 import { evalAt, exactNumber, WINDOW } from './features.js';

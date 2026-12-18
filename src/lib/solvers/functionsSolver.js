@@ -27,7 +27,6 @@ import {
   math,
   loadAlgebrite,
   beautify,
-  formatNumber,
   sampleFunction,
   parsesAsMath,
   structuralPeriod,
@@ -39,6 +38,7 @@ import { extractVariable, parseMathExpression } from '../mathParser.js';
 import { parseError, unsupported } from '../solutionEnvelope.js';
 import { functionGuidance } from './functions/guidance.js';
 import { provedRange } from './functions/ranges.js';
+import { formatNumber, snapHeight } from './functions/numbers.js';
 import { provedConstant, constantFunction } from './functions/constant.js';
 import { readPolynomial, allRoots } from './polynomialRoots.js';
 import {
@@ -209,10 +209,8 @@ export async function solveFunctions(expression) {
           ],
           intercepts: [
             ...features.xIntercepts.list.map((r) => ({ x: r.numeric, y: 0, ...(r.unproved ? { unproved: true } : {}) })),
-            // A wave that touches the axis (cos(x) + 1) has its intercepts
-            // as a pattern in n, proved from its amplitude and shift; the
-            // ones in the window are its extrema of height 0.
-            ...(features.wave?.intercepts?.touches ? features.extrema.filter((e) => Math.abs(e.y) < 1e-9).map((e) => ({ x: e.x, y: 0 })) : []),
+            // A wave that touches the axis (cos(x) + 1) has its touch points
+            // in the list already: each is a turning point proved to be 0.
           ],
           yIntercept: features.yIntercept,
           verticalAsymptotes: features.verticalAsymptotes,
@@ -279,7 +277,7 @@ function analyzeFunction(func, variable, Algebrite) {
   // f(0) exactly, as the extrema are: (0, 1/4), not (0, 0.25) beside a
   // local maximum (0, 1/4).
   const yIntercept = Number.isFinite(evalAt(func, variable, 0))
-    ? { x: 0, y: snap(evalAt(func, variable, 0)), yText: exactValueAt(Algebrite, func, variable, '0', snap(evalAt(func, variable, 0))) }
+    ? { x: 0, y: snapHeight(evalAt(func, variable, 0)), yText: exactValueAt(Algebrite, func, variable, '0', snapHeight(evalAt(func, variable, 0))) }
     : null;
   let { extrema, monotonic, derivative, derivativeFactored, stationary, derivativeNeverZero, outsideDomain } = findExtrema(func, variable, grid, Algebrite, isPeriodic);
   // Monotonic on the part of the window where f is defined — kept for the
@@ -288,6 +286,18 @@ function analyzeFunction(func, variable, Algebrite) {
   // A global monotonicity claim is only honest on an unbroken domain — 1/(x-2)
   // decreases on each side of its asymptote but is not "decreasing on ℝ".
   if (domain.length > 0 || verticalAsymptotes.length > 0) monotonic = null;
+  // A turning point whose height is exactly 0 is an x-intercept: the curve
+  // touches the axis there. The scan finds a touch only when a sample lands
+  // on it, so 1 − cos(2x) and sin(x)² were given x = 0 alone, beside minima
+  // at (±π, 0) (1.79.2). Each is added from its exact substitution.
+  for (const e of extrema) {
+    // A wave whose shift equals its amplitude touches at its extrema of
+    // height 0, proved from the two numbers (0.1·sin(x) + 0.1).
+    if (!e.onAxis && !(wave?.intercepts?.touches && Math.abs(e.y) < 1e-9)) continue;
+    if (xIntercepts.list.some((r) => Math.abs(r.numeric - e.x) < 1e-6)) continue;
+    xIntercepts.list.push({ numeric: e.exactX ?? e.x, display: e.xText });
+  }
+  xIntercepts.list.sort((a, b) => a.numeric - b.numeric);
   const endpointExtrema = findEndpointExtrema(func, variable, domain, extrema, monotonicOnDomain);
   const inflections = findInflections(func, variable, Algebrite);
   const { asymptote: horizontalAsymptote, text: horizontalAsymptoteText } = findHorizontalAsymptote(func, variable, Algebrite);
@@ -345,7 +355,7 @@ function analyzeQuadratic(func, variable, Algebrite) {
     const b = coeff(1) ?? 0;
     const axis = snap(-b / (2 * a));
     const vy = evalAt(func, variable, axis);
-    return { a, axis, vertex: { x: axis, y: snap(vy) }, opensUpward: a > 0 };
+    return { a, axis, vertex: { x: axis, y: snapHeight(vy) }, opensUpward: a > 0 };
   } catch {
     return null;
   }

@@ -4,7 +4,8 @@
 // the family's first insight applied to this function, from its features
 // (1.64.0, after integrals, derivatives, algebra and limits).
 
-import { math, mark, beautify, formatNumber, piForm } from '../solverUtils.js';
+import { math, mark, beautify, piForm } from '../solverUtils.js';
+import { formatNumber } from './numbers.js';
 import { exactNumber } from './features.js';
 
 // x-values, = for exact and ≈ for numeric (the same as the steps).

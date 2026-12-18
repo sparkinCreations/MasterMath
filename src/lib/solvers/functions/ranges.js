@@ -11,7 +11,8 @@
 //   P·e^(kx)           critical points of P′ + kP + the ends
 //   c·x^p·ln(x)        p > 0: one critical point, x = e^(−1/p)
 
-import { math, beautify, formatNumber, mark, exactForm } from '../solverUtils.js';
+import { math, beautify, mark, exactForm } from '../solverUtils.js';
+import { formatNumber } from './numbers.js';
 import { readPolynomial, allRoots } from '../polynomialRoots.js';
 import { recognizeExact, toAlgebrite, tidyRoot, exactNumber } from './features.js';
 import { growthForm } from '../limits/growth.js';
