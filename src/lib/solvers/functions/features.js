@@ -800,9 +800,15 @@ export function wavePattern(func, v) {
   };
   const exactC = (() => { for (let q = 1; q <= 12; q += 1) { const p = Math.round(c * q); if (Math.abs(c - p / q) < 1e-12) return q === 1 ? String(p) : `${p}/${q}`; } return formatNumber(c); })();
   out.equation = `${fn}(${beautify(m[3])}) = ${exactC}`;
-  if (Math.abs(c) > 1 + 1e-12) out.intercepts = { none: true };
+  // The wave touches the axis only when its shift equals its amplitude
+  // exactly. A shift within 10^-12 of it was called a touch, so
+  // cos(x) + 1.0000000000001, which stays above the axis, was given
+  // intercepts (outside review, 1.79.1). That close and not equal, the
+  // pattern is not claimed: the general analysis takes the function.
+  if (Math.abs(c) !== 1 && Math.abs(Math.abs(c) - 1) < 1e-12) return null;
+  if (Math.abs(c) > 1) out.intercepts = { none: true };
   else if (Math.abs(c) < 1e-12) out.intercepts = { text: family(fn === 'sin' ? 0 : Math.PI / 2, k, Math.PI) };
-  else if (Math.abs(Math.abs(c) - 1) < 1e-12) out.intercepts = { text: family(c > 0 ? top : bottom, k), touches: true };
+  else if (Math.abs(c) === 1) out.intercepts = { text: family(c > 0 ? top : bottom, k), touches: true };
   else {
     const inv = fn === 'sin' ? Math.asin(c) : Math.acos(c);
     const named = piText(inv);

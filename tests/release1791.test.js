@@ -81,6 +81,18 @@ test('a near miss is neither an intercept nor a touch', async () => {
     assert.deepEqual(r.graph.annotations.intercepts, [], p);
     assert.doesNotMatch(describeGraph(r.graph), /Touches|x-intercept|Crosses the x-axis/, p);
   }
+  // A wave whose shift is within 10^-12 of its amplitude, and not equal: it
+  // was called a touch. No intercept is claimed either way.
+  for (const p of ['cos(x)+1.0000000000001', 'cos(x)+0.9999999999999']) {
+    const r = await solvePlain(p, 'functions');
+    assert.doesNotMatch(r.answer, /x-intercept/, p);
+    assert.deepEqual(r.graph.annotations.intercepts, [], p);
+    assert.doesNotMatch(describeGraph(r.graph), /Touches|x-intercept/, p);
+  }
+  // Equal exactly: the touch stays.
+  for (const p of ['2*sin(x)-2', '0.1*sin(x)+0.1', '3cos(2x)+3']) {
+    assert.match(describeGraph((await solvePlain(p, 'functions')).graph), /Touches the x-axis at .* without crossing it\./, p);
+  }
   // An extremum on the axis with no proved intercept beside it: no claim.
   const graph = { points: [{ x: 0, y: 1e-10 }], annotations: { extrema: [{ x: 0, y: 1e-10, kind: 'min' }], intercepts: [] } };
   assert.doesNotMatch(describeGraph(graph), /Touches|x-intercept/);
