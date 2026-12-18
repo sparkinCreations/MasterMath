@@ -89,7 +89,8 @@ test('sin(x^2): expressed in terms of Fresnel S, and the definite integral says 
   const indefinite = await solvePlain('integrate sin(x^2) dx', 'integrals');
   assert.equal(indefinite.status, 'unsupported');
   assert.match(indefinite.answer, /can be expressed in terms of the Fresnel S function \(with the variable rescaled\)/);
-  for (const p of ['integrate sin(x^2) from 0 to 1', 'integrate cos(x^2) from 0 to 1', 'integrate sin(x)/x from 1 to 2']) {
+  // The integrand in brackets, as the app's own notation writes it, too.
+  for (const p of ['integrate sin(x^2) from 0 to 1', 'integrate (sin(x^2)) from 0 to 1', '∫_0^1 (sin(x^2)) dx', 'integrate cos(x^2) from 0 to 1', 'integrate sin(x)/x from 1 to 2']) {
     const r = await solvePlain(p, 'integrals');
     const text = [...r.steps, ...r.tips, ...r.common_mistakes].join(' ');
     assert.match(text, /has no elementary antiderivative/, p);

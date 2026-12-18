@@ -401,11 +401,11 @@ function numericOnlyDefinite({ notation, integrand, v, a, b, lowerLabel, upperLa
   const named = nameConstant(estimate.value);
   // A known non-elementary integrand is said to be one: no hand method
   // gives an exact form, so none is suggested (1.79.1).
-  const note = nonElementaryNote(integrand);
+  const note = nonElementaryNote(stripOuterParens(integrand));
   const steps = [
     `Evaluate the definite integral ${mark(notation)}.`,
     note
-      ? `${mark(beautify(integrand))} has no elementary antiderivative — ${note} — so the Fundamental Theorem of Calculus gives no formula to evaluate at the bounds.`
+      ? `${mark(beautify(stripOuterParens(integrand)))} has no elementary antiderivative — ${note} — so the Fundamental Theorem of Calculus gives no formula to evaluate at the bounds.`
       : `No antiderivative of ${mark(beautify(integrand))} was found by this solver's methods (direct rules, u-substitution, integration by parts, partial fractions, trigonometric substitution), so the Fundamental Theorem of Calculus cannot be applied here.`,
     `The integral is still a definite number — the signed area under the curve from ${mark(`${v} = ${lowerLabel}`)} to ${mark(`${v} = ${upperLabel}`)} — so it is estimated numerically with Simpson's rule: with 2000 subintervals ${mark(`≈ ${formatNumber(estimate.coarse, 8)}`)}, with 4000 ${mark(`≈ ${formatNumber(estimate.fine, 8)}`)}. The two agree, so the digits shown are reliable.`,
     `Numerical value: ${mark(`≈ ${approx}`)}${named && named !== approx ? ` (this agrees with ${mark(named)} to the digits shown; a numerical estimate cannot prove the exact form)` : ''}.`,
@@ -416,7 +416,7 @@ function numericOnlyDefinite({ notation, integrand, v, a, b, lowerLabel, upperLa
     tips: [
       `A numerical integral gives the value, not a formula: it samples the curve and adds up slices (Simpson's rule fits parabolas through triples of points), and the digits shown are those two step sizes agree on, a check on the accuracy rather than a proof of it.`,
       ...(note
-        ? ['A function continuous on an interval has an antiderivative there, but it may have no formula in elementary functions. This integrand is a known case: no substitution or integration by parts gives an exact form, and a numerical value is the answer.']
+        ? [`Here: ${mark(beautify(stripOuterParens(integrand)))} is a known case: it has no antiderivative with a formula in elementary functions, so no substitution or integration by parts gives an exact form, and the numerical value is the answer.`]
         : [
           `A function continuous on an interval has an antiderivative there, but it may have no formula in elementary functions (${mark('√(1 + x⁴)')} is one such); this solver found none here, and a numerical value is the practical answer.`,
           `Try a method by hand: the solver's list stops at the techniques named in the steps; a trigonometric identity, a different substitution or a reduction formula may give the exact form.`,

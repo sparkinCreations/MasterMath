@@ -243,6 +243,7 @@ function exactZeroSolution(original, exactResult, result) {
     answer: '0',
     tips: [
       `A decimal is a fraction over a power of ten: ${mark('0.1 = 1/10')}, ${mark('0.25 = 1/4')}. Worked as fractions, the terms cancel exactly and the answer is ${mark('0')}.`,
+      ...(exactResult.lines.length ? [`Here: the last step is ${exactResult.lines.at(-1).replace(/^[^:]*:\s*/, '')}, with no digit rounded on the way.`] : []),
       `A calculator may show a tiny number such as ${mark(residue)} here: it stores most decimals and fractions in binary, rounded to about 16 digits, and what is left over is rounding error, not part of the answer.`,
     ],
     common_mistakes: [
@@ -310,6 +311,9 @@ export function cancellationSolution(original, result, { scale, digits }) {
   const size = numText(scale).replace(/^≈ /, '');
   const tips = [
     `When nearly equal numbers are subtracted, the leading digits cancel and only the last few are left, with the rounding error: ${mark('√2^2 − 2')} is exactly ${mark('0')}, yet a calculator shows ${mark('4.4409 × 10^-16')}.`,
+    digits < 1
+      ? `Here: the terms are about ${mark(size)} and the calculation leaves ${mark(residue)}, no more than the rounding error of numbers that size, so it shows nothing about the true difference.`
+      : `Here: the terms are about ${mark(size)} and the calculation leaves ${mark(residue)}, a little above the rounding error of numbers that size, so its first ${digits === 1 ? 'digit' : `${digits} digits`} can be kept and the rest cannot.`,
     'To get the exact value, simplify by hand first: undo a root with its power, or write each decimal as a fraction.',
   ];
   if (digits < 1) {
