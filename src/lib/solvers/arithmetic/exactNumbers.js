@@ -218,8 +218,147 @@ export function exactRational(expr) {
   }
 }
 
-export function exactRationalSolution(original, exactResult, result) {
+// The double nearest an exact fraction: the size shown beside it is the
+// fraction's own, never the float calculation's (0.1 + 0.2 − 0.3 + 2^-60
+// showed the float's 5.6379 × 10^-17 beside 1/2^60; 1.79.1).
+function fracNumber({ n, d }) {
+  const digits = (v) => String(v).replace('-', '').length;
+  const k = 20 - (digits(n) - digits(d));
+  const q = k >= 0 ? (n * 10n ** BigInt(k)) / d : n / (d * 10n ** BigInt(-k));
+  return Number(`${q}e${-k}`);
+}
+
+// An exact 0. The float calculation leaves a residue (0.1 + 0.2 − 0.3 is
+// 5.5511 × 10^-17 in binary), and that residue was shown beside the 0 as
+// its size, with a tip about very small numbers (1.79.1).
+function exactZeroSolution(original, exactResult, result) {
+  const residue = result !== 0 ? scientific(result) : '5.5511 × 10^-17';
+  return {
+    steps: [
+      `Evaluate: ${asMath(original)}`,
+      'Each number is worked as an exact fraction, so no rounding enters.',
+      ...exactResult.lines,
+      `Final answer: ${mark('0')}`,
+    ],
+    answer: '0',
+    tips: [
+      `A decimal is a fraction over a power of ten: ${mark('0.1 = 1/10')}, ${mark('0.25 = 1/4')}. Worked as fractions, the terms cancel exactly and the answer is ${mark('0')}.`,
+      ...(exactResult.lines.length ? [`Here: the last step is ${exactResult.lines.at(-1).replace(/^[^:]*:\s*/, '')}, with no digit rounded on the way.`] : []),
+      `A calculator may show a tiny number such as ${mark(residue)} here: it stores most decimals and fractions in binary, rounded to about 16 digits, and what is left over is rounding error, not part of the answer.`,
+    ],
+    common_mistakes: [
+      `Reading a calculator's leftover such as ${mark(residue)} as the answer: the exact value is ${mark('0')}.`,
+    ],
+    graph: null,
+  };
+}
+
+// A sum or difference whose leading digits cancel, read off the top of the
+// tree (through brackets and a sign) only. A double keeps about 16 digits
+// and each operation rounds by up to half a unit in the last place, so the
+// result carries an error of about (operations) × 2^-53 × (size of the
+// terms). Returns { scale, bound, digits }: the size of the terms, that
+// error, and how many significant digits of the result stand clear of it
+// (0: the result is within the error and cannot be told from 0). Null when there is no
+// cancellation to speak of.
+//
+// √2² − 2 was answered ≈ 4.4409 × 10^-16, the rounding error of √2² itself
+// (1.79.1). The first cut called anything under 10^-13 of the terms "≈ 0",
+// which hid √2 − 1.414213562373 ≈ 9.5 × 10^-14, a real difference with two
+// good digits (outside review, December 2026).
+export function cancellation(expr, result) {
+  if (typeof result !== 'number' || !Number.isFinite(result) || result === 0) return null;
+  let node;
+  try {
+    node = math.parse(expr);
+  } catch {
+    return null;
+  }
+  while (node.type === 'ParenthesisNode' || (node.type === 'OperatorNode' && (node.fn === 'unaryMinus' || node.fn === 'unaryPlus'))) {
+    node = node.type === 'ParenthesisNode' ? node.content : node.args[0];
+  }
+  if (node.type !== 'OperatorNode' || (node.fn !== 'add' && node.fn !== 'subtract')) return null;
+  try {
+    const sizes = node.args.map((a) => a.evaluate()).map((v) => (typeof v === 'number' ? Math.abs(v) : NaN));
+    const scale = Math.max(...sizes);
+    if (!Number.isFinite(scale) || scale === 0) return null;
+    let operations = 0;
+    node.traverse((n) => { if (n.type !== 'ParenthesisNode') operations += 1; });
+    const bound = operations * 2 ** -53 * scale;
+    // Within the error: no digit is known. Above it: at least the first.
+    const digits = Math.abs(result) <= bound ? 0 : Math.max(1, Math.floor(Math.log10(Math.abs(result) / bound)));
+    // Every digit the answer shows is clear of the error: nothing to say.
+    if (digits > getSettings().decimalPlaces) return null;
+    return { scale, bound, digits };
+  } catch {
+    return null;
+  }
+}
+
+// m × 10^k with m to a given number of significant digits.
+function scientificTo(v, digits) {
+  let k = Math.floor(Math.log10(Math.abs(v)));
+  let m = (v / 10 ** k).toFixed(digits - 1);
+  if (Math.abs(Number(m)) >= 10) {
+    k += 1;
+    m = (v / 10 ** k).toFixed(digits - 1);
+  }
+  return `${m} × 10^${k}`;
+}
+
+export function cancellationSolution(original, result, { scale, digits }) {
+  const residue = scientific(result);
+  const size = numText(scale).replace(/^≈ /, '');
+  const tips = [
+    `When nearly equal numbers are subtracted, the leading digits cancel and only the last few are left, with the rounding error: ${mark('√2^2 − 2')} is exactly ${mark('0')}, yet a calculator shows ${mark('4.4409 × 10^-16')}.`,
+    digits < 1
+      ? `Here: the terms are about ${mark(size)} and the calculation leaves ${mark(residue)}, no more than the rounding error of numbers that size, so it shows only that the true difference is about that small or smaller.`
+      : `Here: the terms are about ${mark(size)} and the calculation leaves ${mark(residue)}, a little above the rounding error of numbers that size, so its first ${digits === 1 ? 'digit' : `${digits} digits`} can be kept and the rest cannot.`,
+    'To get the exact value, simplify by hand first: undo a root with its power, or write each decimal as a fraction.',
+  ];
+  if (digits < 1) {
+    return {
+      steps: [
+        `Evaluate: ${asMath(original)}`,
+        `The terms cancel: each is about ${mark(size)} in size, and the decimal calculation leaves ${mark(residue)}.`,
+        `A decimal calculation keeps about 16 significant digits, and a leftover this small beside terms this size is no larger than the rounding error it may carry. The true difference is not known from this calculation: it may be ${mark('0')}, or a number about this small.`,
+        `Final answer: ${mark('≈ 0')}`,
+      ],
+      answer: `≈ 0 (the terms cancel to within the calculation's rounding error, so the difference may be 0 or a number about as small as the ${residue} it leaves)`,
+      tips,
+      common_mistakes: [
+        `Reporting the leftover ${mark(residue)} as the value: it is no larger than the rounding error, so none of its digits is known to be right.`,
+        `Concluding that the difference is exactly ${mark('0')}: the calculation cannot tell.`,
+      ],
+      graph: null,
+    };
+  }
+  const kept = scientificTo(result, digits);
+  const agree = Math.round(Math.log10(scale / Math.abs(result)));
+  return {
+    steps: [
+      `Evaluate: ${asMath(original)}`,
+      `The terms nearly cancel: each is about ${mark(size)} in size and they agree in their first ${agree} digits, and the decimal calculation leaves ${mark(residue)}.`,
+      `A decimal calculation keeps about 16 significant digits and ${agree} of them cancelled, so only about ${digits} significant ${digits === 1 ? 'digit' : 'digits'} of the difference ${digits === 1 ? 'is' : 'are'} reliable: the rest is rounding error.`,
+      `Final answer: ${mark(`≈ ${kept}`)}`,
+    ],
+    answer: `≈ ${kept} (only about ${digits} significant ${digits === 1 ? 'digit is' : 'digits are'} reliable: the leading digits cancel)`,
+    tips,
+    common_mistakes: [
+      `Copying every digit of ${mark(residue)}: after the cancellation only about ${digits} ${digits === 1 ? 'is' : 'are'} reliable.`,
+      `Rounding the difference to ${mark('0')}: it is small, but it is not ${mark('0')}.`,
+    ],
+    graph: null,
+  };
+}
+
+export function exactRationalSolution(original, exactResult, floatResult) {
   const { value } = exactResult;
+  if (value.n === 0n) return exactZeroSolution(original, exactResult, floatResult);
+  // The size comes from the exact value; the float's only when the exact
+  // one is out of a double's range.
+  const exactNumber = fracNumber(value);
+  const result = Number.isFinite(exactNumber) && exactNumber !== 0 ? exactNumber : floatResult;
   const digits = String(value.n).replace('-', '').length + (value.d === 1n ? 0 : String(value.d).length);
   const approx = scientific(result);
   const tiny = Math.abs(result) < 1;

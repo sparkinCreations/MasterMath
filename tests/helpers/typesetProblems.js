@@ -2,6 +2,9 @@
 // every step template (tests/typesetting.test.js) and every tip and mistake
 // (tests/typesettingTips.test.js) is rendered at least once.
 export const CONVERTED = [
+  // 1.79.1: an exact 0, terms that cancel to rounding error, a known
+  // non-elementary integrand between bounds.
+  ['other', '0.1 + 0.2 - 0.3'], ['other', 'sqrt(2)^2 - 2'], ['other', 'sqrt(2) - 1.414213562373'], ['integrals', 'integrate sin(x^2) from 0 to 1'],
   ['derivatives', 'x^2 + 3*x'], ['derivatives', 'sin(3x^2)'], ['derivatives', 'x^2*sin(x)'], ['derivatives', '(x+1)/(x-1)'],
   ['derivatives', 'ln(x^2 + 1)'], ['derivatives', 'second derivative of x*e^x'], ['derivatives', 'x^x'], ['derivatives', 'abs(2x-4)'],
   ['derivatives', 'x^2 + y^2 = 25 at (3, 4)'], ['derivatives', 'x^3 at x = 2'], ['derivatives', 'sqrt(x-3)'],

@@ -357,7 +357,17 @@ export function findVerticalAsymptotes(func, variable, grid, Algebrite) {
 
 export function findXIntercepts(func, variable, grid, Algebrite, isPeriodic) {
   const found = [];
-  const push = (numeric, display) => {
+  // A polynomial's real roots come from the exact root finder, and that list
+  // is complete: a candidate from any other path that is not one of them is
+  // a near miss, not a root. x² + 10^-10 stays above the axis and was given
+  // "x-intercept at x ≈ 0" by the near-zero scan (1.79.1).
+  let proven = null;
+  // `touch`: a candidate with no sign change beside it, found by a near-zero
+  // sample. It is a root only if proved by substitution; unproved, it is
+  // kept as before (x ≈ …) but marked, so nothing downstream says the curve
+  // touches the axis there.
+  const push = (numeric, display, touch = false) => {
+    if (proven && !proven.some((v) => Math.abs(v - numeric) < 1e-6)) return;
     // Verify: it must actually be a root, not a small-value sample.
     const y = evalAt(func, variable, numeric);
     if (!Number.isFinite(y) || Math.abs(y) > 1e-6) return;
@@ -371,7 +381,7 @@ export function findXIntercepts(func, variable, grid, Algebrite, isPeriodic) {
     if (display) { found.push({ numeric: snap(numeric), display }); return; }
     // A root located numerically is exact only when proved so; else ≈.
     const exact = recognizeExact(Algebrite, func, variable, numeric);
-    found.push(exact ? { numeric: snap(numeric), display: exact.display } : { numeric: snap(numeric), display: formatNumber(snap(numeric)), approx: true });
+    found.push(exact ? { numeric: snap(numeric), display: exact.display } : { numeric: snap(numeric), display: formatNumber(snap(numeric)), approx: true, ...(touch && !proven ? { unproved: true } : {}) });
   };
 
   // A polynomial: every real root, from the exact root finder (Sturm
@@ -379,7 +389,9 @@ export function findXIntercepts(func, variable, grid, Algebrite, isPeriodic) {
   // and was given "no x-intercepts", beside minima at (±√3, 0) (1.64.0).
   const poly = readPolynomial(String(func), variable);
   if (poly && !poly.tooHigh && poly.degree >= 1) {
-    for (const r of allRoots(poly).real) {
+    const real = allRoots(poly).real;
+    proven = real.map((r) => r.value);
+    for (const r of real) {
       if (r.value < WINDOW.min || r.value > WINDOW.max) continue;
       const display = r.exact ? (r.exact.d === 1n ? String(r.exact.m) : `${r.exact.m}/${r.exact.d}`) : recognizeExact(Algebrite, func, variable, r.value)?.display;
       if (display) push(r.value, display);
@@ -412,7 +424,7 @@ export function findXIntercepts(func, variable, grid, Algebrite, isPeriodic) {
       // Strictly below both neighbours: an underflowed-to-zero tail is 0 on
       // every side and must not count.
       if (Number.isFinite(before.y) && Math.abs(before.y) > Math.abs(a.y) && Math.abs(b.y) > Math.abs(a.y)) {
-        push(a.x);
+        push(a.x, undefined, true);
       }
     }
     // A sample that is exactly 0 is the root itself (handled above / by
@@ -788,9 +800,15 @@ export function wavePattern(func, v) {
   };
   const exactC = (() => { for (let q = 1; q <= 12; q += 1) { const p = Math.round(c * q); if (Math.abs(c - p / q) < 1e-12) return q === 1 ? String(p) : `${p}/${q}`; } return formatNumber(c); })();
   out.equation = `${fn}(${beautify(m[3])}) = ${exactC}`;
-  if (Math.abs(c) > 1 + 1e-12) out.intercepts = { none: true };
+  // The wave touches the axis only when its shift equals its amplitude
+  // exactly. A shift within 10^-12 of it was called a touch, so
+  // cos(x) + 1.0000000000001, which stays above the axis, was given
+  // intercepts (outside review, 1.79.1). That close and not equal, the
+  // pattern is not claimed: the general analysis takes the function.
+  if (Math.abs(c) !== 1 && Math.abs(Math.abs(c) - 1) < 1e-12) return null;
+  if (Math.abs(c) > 1) out.intercepts = { none: true };
   else if (Math.abs(c) < 1e-12) out.intercepts = { text: family(fn === 'sin' ? 0 : Math.PI / 2, k, Math.PI) };
-  else if (Math.abs(Math.abs(c) - 1) < 1e-12) out.intercepts = { text: family(c > 0 ? top : bottom, k), touches: true };
+  else if (Math.abs(c) === 1) out.intercepts = { text: family(c > 0 ? top : bottom, k), touches: true };
   else {
     const inv = fn === 'sin' ? Math.asin(c) : Math.acos(c);
     const named = piText(inv);

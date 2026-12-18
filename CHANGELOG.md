@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.79.1] - 2026-12-18
+
+### Fixed
+- **An exact 0 is answered 0** — `0.1 + 0.2 - 0.3` worked the fractions
+  to exactly 0 and then answered `0 (≈ 5.5511 × 10^-17)`, with a step and a
+  tip explaining the floating-point leftover as a very small result
+  (`0.7 + 0.1 - 0.8` even showed a negative one). The answer is now `0`,
+  and the tip says where a calculator's tiny leftover comes from. Found by
+  an outside review; the same class swept:
+  - the size beside a tiny exact fraction is the fraction's own
+    (`0.1+0.2-0.3+2^-60` showed 5.6379 × 10^-17 beside 1/2^60);
+  - a sum with a root or a function whose terms cancel is read against the
+    rounding error of the calculation (about 2^-53 of the terms per
+    operation). Within it (`sqrt(2)^2 - 2`, which was `≈ 4.4409 × 10^-16`)
+    the answer is `≈ 0`, said to be within rounding error (the
+    difference may be 0 or a number that small: no exact 0 is claimed); above it
+    (`sqrt(2) - 1.414213562373`) the estimate stays, with only the digits
+    the cancellation left: `≈ 9.5 × 10^-14`, "about 2 significant digits
+    are reliable".
+- **Graph descriptions: touching is not crossing** — the text description
+  said "Crosses the x-axis" for every x-intercept, so `x^2`, `x^(2/3)`,
+  `(x-1)^2` and `abs(x)` "crossed" at their minimum. An intercept that is
+  also a local extremum now reads "Touches the x-axis at x = 0 without
+  crossing it", the start of a domain "Meets the x-axis at the domain
+  endpoint", and any other intercept "x-intercept at …". A touch needs a
+  proved root: an extremum that is only close to the axis is not one.
+  `cos(x) + 1` now marks its touch points as intercepts on the graph.
+- **A near miss is not an x-intercept** — `x^2 + 10^-10` stays above the
+  axis and was given "x-intercept at x ≈ 0". A polynomial's intercepts are
+  now only the roots the exact root finder proves.
+- **∫ sin(x²) dx** — the antiderivative "can be expressed in terms of the
+  Fresnel S function (with the variable rescaled)", not "is" it: the
+  standard S(x) integrates sin(πt²/2). Same for cos(x²) and Fresnel C.
+- **A known non-elementary integral between bounds** (`∫_0^1 sin(x^2) dx`)
+  said "no antiderivative was found by this solver's methods" and suggested
+  trying another method by hand. It now says the integrand has no
+  elementary antiderivative, and why the value is numerical.
+
 ## [1.79.0] - 2026-12-06
 
 ### Changed

@@ -37,6 +37,8 @@ import {
   unshowable,
   exactRational,
   exactRationalSolution,
+  cancellation,
+  cancellationSolution,
   formatArithmeticResult,
 } from './arithmetic/exactNumbers.js';
 import { showWorking, describeOrder } from './arithmetic/working.js';
@@ -165,6 +167,10 @@ export function solveArithmetic(expression) {
     if (unshowable(result)) {
       const exactResult = exactRational(cleaned);
       if (exactResult) return exactRationalSolution(original, exactResult, result);
+      // No exact value to read, and the leading digits cancelled: the
+      // answer keeps only the digits that stand clear of the rounding error.
+      const lost = cancellation(cleaned, result);
+      if (lost) return cancellationSolution(original, result, lost);
     }
     const complexInput = /(?<![a-z])i(?![a-z])/.test(cleaned);
     const steps = [`Evaluate: ${asMath(original)}`, ...rootNotes];
